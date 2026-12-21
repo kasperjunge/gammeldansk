@@ -25,6 +25,9 @@ Writes:
   checks that it still holds it, and commits with that head as parent.
 - Records are buffered in memory and go out with the next lease write
   (each heartbeat) or checkpoint commit. No extra commits.
+- The weights are uploaded before the fenced commit, outside the store
+  lock, so heartbeats (from a worker thread) keep the lease alive during
+  a long upload. The commit itself only references the uploaded object.
 
 Verification and retention (checkpoints):
 - The staged checkpoint is hashed locally, committed, then checked on the
@@ -46,12 +49,13 @@ import logging
 import os
 import shutil
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 from ..core import checkpoint as ck
-from ..core.lease import Lease
+from ..core.lease import Lease, LeaseLost
 from ..core.ledger import LedgerRecord
 from .port import CheckpointRef
 
@@ -60,8 +64,7 @@ HEALTH_LINES = 200
 CK_FILES = (ck.WEIGHTS, ck.META)
 
 
-class LeaseLost(RuntimeError):
-    """A fenced write found that this store no longer holds the lease."""
+__all__ = ["HfHubRunStore", "LeaseLost"]
 
 
 def _quiet() -> None:
@@ -99,6 +102,9 @@ class HfHubRunStore:
         self._pending_closed: list[tuple[str, int, list[str]]] = []
         self._health_sent: tuple | None = None
         self._health_mark: tuple | None = None
+        # Serialises lease writes, fenced commits and record buffers: a worker
+        # heartbeats from a thread while the main thread saves or evaluates.
+        self._lock = threading.RLock()
         if create:
             self.api.create_repo(repo, private=True, exist_ok=True)
 
@@ -144,6 +150,10 @@ class HfHubRunStore:
 
     def _fenced(self, ops_fn, message: str, tries: int = 5) -> str:
         """Commit only while holding the lease. ops_fn(head) builds the ops."""
+        with self._lock:
+            return self._fenced_locked(ops_fn, message, tries)
+
+    def _fenced_locked(self, ops_fn, message: str, tries: int) -> str:
         if self._token is None:
             raise LeaseLost("This store holds no lease")
         for _ in range(tries):
@@ -179,12 +189,17 @@ class HfHubRunStore:
         return Lease.from_dict(d) if d else None
 
     def read_lease(self) -> tuple[Lease | None, str | None]:
-        head = self.head()
-        lease = self._lease_at(head)
-        self._seen = lease.token if lease else None
-        return lease, head
+        with self._lock:
+            head = self.head()
+            lease = self._lease_at(head)
+            self._seen = lease.token if lease else None
+            return lease, head
 
     def write_lease(self, lease: Lease | None, expected: str | None) -> str | None:
+        with self._lock:
+            return self._write_lease(lease, expected)
+
+    def _write_lease(self, lease: Lease | None, expected: str | None) -> str | None:
         from huggingface_hub import CommitOperationAdd
 
         body = json.dumps({"lease": lease.to_dict() if lease else None}).encode()
@@ -272,12 +287,24 @@ class HfHubRunStore:
                                                   str(local / name)))
             return out
 
+        self._preupload(local / ck.WEIGHTS)
         oid = self._fenced(ops, f"Checkpoint step {step}")
         self._verify(oid, sha, size, (local / ck.META).read_bytes(),
                      state["slots_body"], state["slots"])
         shutil.rmtree(local)
         self.prune()
         return CheckpointRef(step, score, sha, f"{oid}:checkpoints/latest")
+
+    def _preupload(self, weights: Path) -> None:
+        """Upload the weights now, unlocked. The commit then finds them stored."""
+        from huggingface_hub import CommitOperationAdd
+
+        if self._token is None:
+            raise LeaseLost("This store holds no lease")
+        preupload = getattr(self.api, "preupload_lfs_files", None)
+        if preupload is not None:
+            preupload(self.repo, [CommitOperationAdd(
+                f"checkpoints/latest/{ck.WEIGHTS}", str(weights))])
 
     def _verify(self, oid, sha, size, meta_bytes, slots_body, slots) -> None:
         slots_now = self.read_text("slots.json", oid)
@@ -331,6 +358,10 @@ class HfHubRunStore:
     # Records
 
     def _append(self, kind: str, lines: list[str]) -> None:
+        with self._lock:
+            self._append_locked(kind, lines)
+
+    def _append_locked(self, kind: str, lines: list[str]) -> None:
         part = self._parts.setdefault(kind, [0, [], False])
         if part[1] and sum(len(x) + 1 for x in part[1]) > PART_BYTES:
             self._pending_closed.append((kind, part[0], list(part[1])))
@@ -379,10 +410,9 @@ class HfHubRunStore:
 
     def flush(self) -> None:
         """Push buffered records now (fenced). No-op if nothing is pending."""
-        if self._token is None:
-            return
-        if self._record_ops():
-            self._fenced(lambda head: [], "Records")
+        with self._lock:
+            if self._token is not None and self._record_ops():
+                self._fenced(lambda head: [], "Records")
 
     # Local space
 

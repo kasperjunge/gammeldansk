@@ -9,6 +9,12 @@ orchestrator asking for a stop) writes its name into `yield_to` of the
 live lease. The holder sees it at its next heartbeat, saves a final
 checkpoint and releases. The challenger then acquires the free lease.
 `yield_to = "stop"` asks the holder to stop with no successor.
+
+Expiry: an expired lease is free to take, but until someone takes it,
+it still carries its holder's token. The holder may renew it with a CAS
+on that unchanged version (after a checkpoint upload that outlived the
+lease, for example). A taker writes a new token, so the CAS of the old
+holder then fails: never two holders.
 """
 
 from __future__ import annotations
@@ -16,6 +22,10 @@ from __future__ import annotations
 import uuid
 from dataclasses import asdict, dataclass, replace
 from typing import Protocol
+
+
+class LeaseLost(RuntimeError):
+    """A fenced write found that its writer no longer holds the lease."""
 
 
 @dataclass(frozen=True)
@@ -70,12 +80,15 @@ def heartbeat(store: LeaseStore, lease: Lease, ttl: float, now: float,
               tries: int = 3) -> Lease | None:
     """Extend the lease. None means it was lost and training must stop.
 
+    A lease that expired but still carries our token is renewed: nobody
+    took it, and the CAS fails if someone does so meanwhile.
+
     A failed write is retried: another writer (a handover request, for
     example) may have changed the store without taking the lease.
     """
     for _ in range(tries):
         current, version = store.read_lease()
-        if current is None or current.token != lease.token or not current.alive(now):
+        if current is None or current.token != lease.token:
             return None
         renewed = replace(current, heartbeat_at=now, expires_at=now + ttl)
         if store.write_lease(renewed, version) is not None:

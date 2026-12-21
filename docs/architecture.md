@@ -48,8 +48,9 @@ training loop never imports an adapter.
     code version.
   - Either backend can load the other's checkpoint.
 - **Lease:** a small file in the RunStore naming the holder,
-  refreshed by heartbeat. A worker may train only while it holds an
-  unexpired lease. Writes go through compare-and-swap on the HF
+  refreshed by heartbeat (also from a thread during evaluation and
+  uploads). A worker may train only while it holds the lease. An expired
+  lease that nobody took is renewed by its holder. Writes go through compare-and-swap on the HF
   revision, so two workers can't both win. A challenger can ask the
   holder to hand over (`yield_to`); the holder saves and releases at its
   next heartbeat.

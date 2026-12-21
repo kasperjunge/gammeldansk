@@ -40,10 +40,31 @@ def test_compare_and_swap_race():
     assert s.value.holder == "x"
 
 
-def test_expired_lease_cannot_heartbeat():
+def test_expired_lease_renews_while_nobody_took_it():
     s = MemoryStore()
     a = L.acquire(s, "mac", 10, now=0)
-    assert L.heartbeat(s, a, 10, now=10) is None
+    renewed = L.heartbeat(s, a, 10, now=25)  # a long upload outlived the lease
+    assert renewed and renewed.token == a.token and renewed.expires_at == 35
+
+
+def test_expired_lease_taken_by_another_cannot_heartbeat():
+    s = MemoryStore()
+    a = L.acquire(s, "mac", 10, now=0)
+    b = L.acquire(s, "colab", 10, now=11)
+    assert b and L.heartbeat(s, a, 10, now=12) is None
+    assert s.value.token == b.token
+
+
+def test_expired_renewal_races_a_taker_and_one_wins():
+    """Both read the same expired lease; the CAS lets only one write."""
+    s = MemoryStore()
+    a = L.acquire(s, "mac", 10, now=0)
+    _, seen = s.read_lease()
+    b = L.acquire(s, "colab", 10, now=11)  # the taker writes first
+    assert b
+    from dataclasses import replace
+    assert s.write_lease(replace(a, expires_at=21), seen) is None
+    assert s.value.holder == "colab"
 
 
 def test_ledger_round_trip():

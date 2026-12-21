@@ -7,6 +7,10 @@
              request, health stop, signal
     final checkpoint -> verify -> release lease
 
+During evaluation and checkpoint uploads a thread keeps heartbeating, so
+a long upload does not outlive the lease. If the lease is lost anyway
+(a fenced write raises LeaseLost), the worker stops without writing.
+
 Only ports are imported here. cli.py wires the adapters.
 """
 
@@ -16,6 +20,7 @@ import hashlib
 import json
 import math
 import signal
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -125,6 +130,45 @@ class _Signals:
             signal.signal(s, h)
 
 
+class _Keepalive:
+    """Heartbeat from a thread while the loop pauses (evaluation, upload)."""
+
+    def __init__(self, store, lease, ttl: float, every: float, clock):
+        self.store, self.lease, self.ttl = store, lease, ttl
+        self.every, self.clock = every, clock
+        self.lost = False
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def __enter__(self):
+        if self.every > 0:
+            self._thread = threading.Thread(target=self._loop, daemon=True,
+                                            name="gd-keepalive")
+            self._thread.start()
+        return self
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.every):
+            try:
+                lease = leases.heartbeat(self.store, self.lease, self.ttl,
+                                         self.clock())
+            except Exception:  # network hiccup: try again next beat
+                continue
+            if lease is None:
+                self.lost = True
+                return
+            self.lease = lease
+
+    def __exit__(self, exc_type, exc, tb):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join()
+        if exc_type is not None and issubclass(exc_type, leases.LeaseLost):
+            self.lost = True
+            return True
+        return False
+
+
 class Worker:
     def __init__(self, config: RunConfig, deps: Deps, options: Options | None = None):
         self.c, self.d, self.o = config, deps, options or Options()
@@ -132,6 +176,11 @@ class Worker:
         self.total = config.budget.steps
 
     # Helpers
+
+    def _keepalive(self, lease) -> _Keepalive:
+        c = self.c.checks
+        return _Keepalive(self.d.store, lease, c.lease_seconds, c.heartbeat_seconds,
+                          self.d.clock)
 
     def _log(self, event: str, **kw) -> None:
         self.o.log(json.dumps({"event": event, "time": utc(), **kw}, allow_nan=False))
@@ -355,19 +404,31 @@ class Worker:
                         break
 
                 pause = time.monotonic()
-                last_val, best = self._checks(backend, step, plan, head, best,
-                                              last_val)
-                if o.save_checkpoints and step % c.checks.checkpoint_every == 0:
-                    saved = self._save(backend, step, plan, head, best, last_val)
+                with self._keepalive(lease) as keep:
+                    last_val, best = self._checks(backend, step, plan, head, best,
+                                                  last_val)
+                    if o.save_checkpoints and step % c.checks.checkpoint_every == 0:
+                        saved = self._save(backend, step, plan, head, best,
+                                           last_val)
                 window_t += time.monotonic() - pause
+                lease = keep.lease
+                if keep.lost:
+                    lost = True
+                    reason = "lost lease"
+                    break
 
             if trace:
                 trace.close()
-            result.stop_reason = reason
             if not lost and o.save_checkpoints and step > saved:
-                if last_val is None or step % c.checks.eval_every:
-                    last_val, best = self._evaluate(backend, step, best)
-                saved = self._save(backend, step, plan, head, best, last_val)
+                with self._keepalive(lease) as keep:
+                    if last_val is None or step % c.checks.eval_every:
+                        last_val, best = self._evaluate(backend, step, best)
+                    saved = self._save(backend, step, plan, head, best, last_val)
+                lease = keep.lease
+                if keep.lost:
+                    lost = True
+                    reason = "lost lease"
+            result.stop_reason = reason
             result.saved_step = saved if o.save_checkpoints else None
             result.metrics.update(val_loss=last_val, best_val_loss=best,
                                   coverage=plan.coverage())

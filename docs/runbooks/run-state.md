@@ -64,8 +64,14 @@ successor. This is how the Mac yields to a faster provider, and how
 
 - The worker stages a checkpoint in `runs/<name>/scratch/` and checks it
   by reading it back.
-- One fenced commit uploads it to `checkpoints/latest/` (and `best/` if
-  its validation loss is the best so far) with `slots.json`.
+- The weights are uploaded first (`preupload_lfs_files`), then one
+  fenced commit adds them to `checkpoints/latest/` (and `best/` if its
+  validation loss is the best so far) with `slots.json`. A worker thread
+  keeps heartbeating during evaluation and the upload.
+- If the lease expired meanwhile but still carries the worker's token,
+  the next heartbeat renews it (CAS on the unchanged lease). If another
+  worker took it, the fenced commit fails and the old worker stops
+  without writing.
 - Verification on the hub, at that commit: LFS SHA-256 and size of
   `model.safetensors`, and the exact bytes of `meta.json` and
   `slots.json`. Only then is the local copy deleted.
