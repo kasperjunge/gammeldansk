@@ -61,8 +61,8 @@ class GenreSpec:
 class DataConfig:
     repo: str = "Juunge/gammeldansk-development"
     revision: str = "879989feed47a83b63a0f05f6df15707b6d4e58d"
-    tokenizer_repo: str = "Juunge/gammeldansk-350m"
-    tokenizer_revision: str = "23f68864aeff3f7bd98d43179c323cb1deacd075"
+    tokenizer_repo: str = "Juunge/gammeldansk-tokenizer"
+    tokenizer_revision: str = "d548e5a435a6769a833de2e842fceeb463b4a068"
     tokenizer_sha256: str = (
         "1906dfb13eb18d7b65a2a9c9fc1391ebaf2b6e4f7a1a2c91c9eb6be329017573"
     )
@@ -180,11 +180,14 @@ class RunConfig:
 
         Budget, checks, store, providers and the hypothesis can change
         between segments without breaking resume. Steps stay in, since the
-        schedule uses them.
+        schedule uses them. The tokenizer counts by its SHA-256, not by
+        where it is stored.
         """
         d = self.to_dict()
         for key in ("hypothesis", "checks", "store", "providers"):
             d.pop(key)
+        d["data"].pop("tokenizer_repo")
+        d["data"].pop("tokenizer_revision")
         d["budget"].pop("session_seconds")
         blob = json.dumps(d, sort_keys=True).encode()
         return hashlib.sha256(blob).hexdigest()

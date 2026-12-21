@@ -15,8 +15,8 @@ ff = 576
 [data]
 repo = "Juunge/gammeldansk-development"
 revision = "879989feed47a83b63a0f05f6df15707b6d4e58d"
-tokenizer_repo = "Juunge/gammeldansk-350m"
-tokenizer_revision = "23f68864aeff3f7bd98d43179c323cb1deacd075"
+tokenizer_repo = "Juunge/gammeldansk-tokenizer"
+tokenizer_revision = "d548e5a435a6769a833de2e842fceeb463b4a068"
 tokenizer_sha256 = "1906dfb13eb18d7b65a2a9c9fc1391ebaf2b6e4f7a1a2c91c9eb6be329017573"
 catalog = "v014"
 context = 512
