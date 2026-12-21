@@ -8,6 +8,7 @@ are written. A session that starts at or before the last written step
 orphaned points.
 
 State per run: <logdir>/.sync/<run>.json, with lines written per file.
+Runs named in <logdir>/.hidden (one per line) are skipped.
 Delete a run's folder and its state file to rebuild it from scratch.
 """
 
@@ -173,7 +174,11 @@ def sync_all(logdir: str | Path, repos: list[str] | None = None, api=None,
     keep = open_runs is not None
     open_runs = open_runs if keep else {}
     out = {}
+    hidden_file = Path(logdir) / ".hidden"
+    hidden = (set(hidden_file.read_text().split()) if hidden_file.exists() else set())
     for repo in repos or list_runs(api=api):
+        if repo.split("/", 1)[-1].removeprefix(PREFIX) in hidden:
+            continue
         try:
             if repo not in open_runs:
                 open_runs[repo] = RunSync(repo, Path(logdir), api)

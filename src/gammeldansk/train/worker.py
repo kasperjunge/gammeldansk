@@ -253,6 +253,7 @@ class Worker:
             t0 = time.monotonic()
             beat = d.clock()
             window_t, window_tokens, losses = time.monotonic(), 0, []
+            clipped = 0
             trace = open(o.trace, "a") if o.trace else None
             reason = None
             while reason is None:
@@ -294,10 +295,12 @@ class Worker:
                 step += 1
                 result.end_step = step
                 losses.append(r.loss)
+                clipped += r.grad_norm > c.optim.clip
                 window_tokens += rows.shape[0] * (rows.shape[1] - 1)
                 if trace:
                     trace.write(json.dumps({
                         "step": step, "lr": lr, "loss": r.loss,
+                        "grad_norm": r.grad_norm,
                         "batch": hashlib.sha256(rows.tobytes()).hexdigest()[:16],
                         "head": sample is not None, "backend": backend.name}) + "\n")
                     trace.flush()
@@ -309,7 +312,11 @@ class Worker:
                            "lr": lr, "grad_norm": r.grad_norm, "tokens_per_s": speed,
                            "progress": step / self.total,
                            "head": "sampled" if sample is not None else "full",
-                           "backend": backend.name, "provider": d.provider}
+                           "backend": backend.name, "provider": d.provider,
+                           "clip_frac": clipped / max(1, len(losses))}
+                    memory = getattr(backend, "memory", None)
+                    if memory is not None:
+                        row.update({f"mem_{k}": v for k, v in memory().items()})
                     d.store.append_metrics([row])
                     d.board.scalars(step, {TRAIN_LOSS: row["loss"], TRAIN_LR: lr,
                                            PERCENT: 100 * step / self.total,
@@ -318,6 +325,7 @@ class Worker:
                                           ("step", "loss", "lr", "tokens_per_s")})
                     result.metrics["tokens_per_s"] = speed
                     window_t, window_tokens, losses = time.monotonic(), 0, []
+                    clipped = 0
 
                 if d.clock() - beat >= c.checks.heartbeat_seconds:
                     lease = leases.heartbeat(d.store, lease, c.checks.lease_seconds,
