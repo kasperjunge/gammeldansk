@@ -61,8 +61,10 @@ def gd_worker(run_repo, provider, deadline, wait_lease, work, extra_args=()):
     version = json.loads(Path(get("version.json")).read_text())
     wheel = get(version["wheel"])
     config = get("config.toml")
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", wheel + "[torch]"],
-                   check=True)
+    pip = [sys.executable, "-m", "pip", "install", "-q"]
+    subprocess.run(pip + [wheel + "[torch]"], check=True)  # deps, if missing
+    # Same version number on every build: force the wheel itself in.
+    subprocess.run(pip + ["--force-reinstall", "--no-deps", wheel], check=True)
     env = dict(os.environ, GD_CODE_VERSION=version["commit"], PYTHONUNBUFFERED="1",
                HF_HUB_DISABLE_PROGRESS_BARS="1")
     cmd = [sys.executable, "-m", "gammeldansk.cli", "worker", "--run", config,
