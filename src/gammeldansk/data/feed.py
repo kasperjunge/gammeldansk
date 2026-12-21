@@ -27,6 +27,21 @@ def works(rows: list[tuple[str, str]]) -> list[str]:
     return ["\n\n".join(d) for d in docs]
 
 
+def groups(source: TextSource, entries: tuple[str, ...]) -> list[tuple[str, int]]:
+    """(shard, group) pairs for "shard" (every group) or "shard#group" entries."""
+    out = []
+    for entry in entries:
+        shard, _, group = entry.partition("#")
+        count = source.group_count(shard)
+        if not group:
+            out.extend((shard, i) for i in range(count))
+        elif 0 <= int(group) < count:
+            out.append((shard, int(group)))
+        else:
+            raise ValueError(f"No group {group} in {shard}")
+    return out
+
+
 class GenreFeed:
     def __init__(self, source: TextSource, tokenizer: Tokenizer,
                  genres: tuple[GenreSpec, ...], split: str = "train",
@@ -35,8 +50,7 @@ class GenreFeed:
             raise ValueError("The test split is sealed")
         self.source, self.tokenizer, self.split = source, tokenizer, split
         self.index: dict[str, list[tuple[str, int]]] = {
-            g.name: [(s, i) for s in g.shards for i in range(source.group_count(s))]
-            for g in genres
+            g.name: groups(source, g.train or g.shards) for g in genres
         }
         self.pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="feed")
         self.pending: dict[tuple[str, int], Future] = {}

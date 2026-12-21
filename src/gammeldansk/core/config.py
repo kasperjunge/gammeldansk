@@ -52,9 +52,17 @@ class ModelSpec:
 
 @dataclass(frozen=True)
 class GenreSpec:
+    """A genre: its weight in the mix and the shards it reads.
+
+    train: optional fixed training subset, as "shard" or "shard#group"
+    entries. Validation still uses `shards`, so the panel stays the same.
+    Used to simulate repeated passes over a small text.
+    """
+
     name: str
     weight: int
     shards: tuple[str, ...]
+    train: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -222,6 +230,9 @@ class RunConfig:
         d["data"].pop("tokenizer_repo")
         d["data"].pop("tokenizer_revision")
         d["budget"].pop("session_seconds")
+        for g in d["data"]["genres"]:
+            if not g["train"]:
+                g.pop("train")  # likewise for runs on every shard
         if not d["objectives"]:
             d.pop("objectives")  # plain next-token runs keep their old hash
         blob = json.dumps(d, sort_keys=True).encode()
@@ -264,7 +275,8 @@ def from_dict(raw: dict[str, Any]) -> RunConfig:
         values = dict(raw.pop(section, {}))
         if section == "data" and "genres" in values:
             values["genres"] = tuple(
-                GenreSpec(g["name"], int(g["weight"]), tuple(g["shards"]))
+                GenreSpec(g["name"], int(g["weight"]), tuple(g["shards"]),
+                          tuple(g.get("train", ())))
                 for g in values["genres"]
             )
         if section == "providers" and "order" in values:

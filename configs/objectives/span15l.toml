@@ -1,0 +1,90 @@
+# Objectives experiment on the gdmac-8.9m recipe. See docs/findings/objectives.md.
+name = "obj-span15l"
+seed = 35021
+hypothesis = "Two passes over a 6M-token subset: 15% span corruption, mean span 8, beats the baseline."
+
+[model]
+vocab = 32768
+width = 192
+depth = 6
+heads = 3
+kv_heads = 1
+head_dim = 64
+ff = 576
+
+[data]
+repo = "Juunge/gammeldansk-development"
+revision = "879989feed47a83b63a0f05f6df15707b6d4e58d"
+tokenizer_repo = "Juunge/gammeldansk-tokenizer"
+tokenizer_revision = "d548e5a435a6769a833de2e842fceeb463b4a068"
+tokenizer_sha256 = "1906dfb13eb18d7b65a2a9c9fc1391ebaf2b6e4f7a1a2c91c9eb6be329017573"
+catalog = "v014"
+context = 512
+lanes = 8
+docs_per_block = 512
+shuffle_block = 2048
+passes = 2
+val_windows = 512
+
+[optim]
+lr = 6e-4
+beta1 = 0.9
+beta2 = 0.99
+weight_decay = 0.1
+clip = 1.0
+
+[schedule]
+warmup = 24
+cooldown = 0.2
+shape = "1-sqrt"
+
+[head]
+sampled = 8192
+until = 0.75
+
+[budget]
+steps = 5888
+rows = 4
+
+[checks]
+eval_every = 512
+samples_every = 1000000
+checkpoint_every = 1024
+heartbeat_seconds = 60
+lease_seconds = 600
+log_every = 50
+
+[[data.genres]]
+name = "newspapers"
+weight = 9
+shards = ["6/eno", "8/press", "6/press", "6/early", "9/older", "10/briefs", "10/sections"]
+train = ["9/older#0", "10/sections#0", "10/sections#1", "10/briefs#0"]
+
+[[data.genres]]
+name = "books"
+weight = 5
+shards = ["6/memo", "6/dod", "9/books", "7/adl", "7/gutenberg", "12/books", "14/prose", "7/jensen"]
+train = ["6/memo#0", "7/jensen#0"]
+
+[[data.genres]]
+name = "nonfiction"
+weight = 3
+shards = ["13/encyclopedia", "8/journals"]
+train = ["8/journals#0"]
+
+[[data.genres]]
+name = "debates"
+weight = 2
+shards = ["8/debates", "11/parliament", "12/parliament", "14/chamber", "7/debates"]
+train = ["14/chamber#0"]
+
+[[data.genres]]
+name = "misc"
+weight = 1
+shards = ["14/biography", "13/technical", "13/statistics", "7/statistics", "13/journals", "7/letters", "6/baseline", "7/journals", "11/science"]
+train = ["13/technical#0"]
+
+[[objectives]]
+kind = "span_corruption"
+rate = 0.15
+span = 8.0

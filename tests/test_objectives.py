@@ -170,3 +170,21 @@ def test_batch_from_rows_copies():
     b.inputs[:] = 5
     b.targets[:] = 5
     assert np.array_equal(r, rows())
+
+
+def test_train_subset_picks_groups_and_keeps_old_hash():
+    from gammeldansk.data.feed import groups
+
+    class Source:
+        def group_count(self, shard):
+            return {"x": 3, "y": 2}[shard]
+
+    assert groups(Source(), ("x", "y#1")) == [("x", 0), ("x", 1), ("x", 2), ("y", 1)]
+    with pytest.raises(ValueError):
+        groups(Source(), ("y#2",))
+    genre = {"name": "a", "weight": 1, "shards": ["x"]}
+    plain = config.from_dict({"name": "x", "data": {"genres": [genre]}})
+    sub = config.from_dict({"name": "x", "data": {"genres": [{**genre,
+                                                              "train": ["x#0"]}]}})
+    assert sub.data.genres[0].train == ("x#0",)
+    assert plain.recipe_hash() != sub.recipe_hash()
