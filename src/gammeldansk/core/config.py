@@ -1,0 +1,221 @@
+"""Run configuration, loaded from a TOML file in configs/.
+
+A run is one config file. Every value that changes the trained model is
+part of the config hash, so a resume can refuse a changed recipe.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import tomllib
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """Qwen3-style decoder. Both backends build exactly this model."""
+
+    vocab: int = 32768
+    width: int = 192
+    depth: int = 6
+    heads: int = 3
+    kv_heads: int = 1
+    head_dim: int = 64
+    ff: int = 576
+    rope_theta: float = 10000.0
+    norm_eps: float = 1e-6
+    max_positions: int = 2048
+    init_std: float = 0.02
+
+    def __post_init__(self) -> None:
+        dims = (self.vocab, self.width, self.depth, self.heads, self.kv_heads)
+        if min(dims + (self.head_dim, self.ff)) <= 0:
+            raise ValueError("Model dimensions must be positive")
+        if self.heads % self.kv_heads:
+            raise ValueError("Query heads must be a multiple of KV heads")
+
+    def parameter_count(self) -> int:
+        w, h, kv, d = self.width, self.heads, self.kv_heads, self.head_dim
+        block = (
+            2 * w  # input and post-attention norms
+            + w * h * d  # q
+            + 2 * w * kv * d  # k, v
+            + h * d * w  # o
+            + 2 * d  # q and k norms
+            + 3 * w * self.ff  # gate, up, down
+        )
+        return self.vocab * w + self.depth * block + w
+
+
+@dataclass(frozen=True)
+class GenreSpec:
+    name: str
+    weight: int
+    shards: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class DataConfig:
+    repo: str = "Juunge/gammeldansk-development"
+    revision: str = "879989feed47a83b63a0f05f6df15707b6d4e58d"
+    tokenizer_repo: str = "Juunge/gammeldansk-350m"
+    tokenizer_revision: str = "23f68864aeff3f7bd98d43179c323cb1deacd075"
+    tokenizer_sha256: str = (
+        "1906dfb13eb18d7b65a2a9c9fc1391ebaf2b6e4f7a1a2c91c9eb6be329017573"
+    )
+    catalog: str = "v014"
+    context: int = 512
+    lanes: int = 8
+    docs_per_block: int = 512
+    shuffle_block: int = 2048
+    passes: int = 4
+    val_windows: int = 512
+    genres: tuple[GenreSpec, ...] = ()
+
+
+@dataclass(frozen=True)
+class OptimConfig:
+    lr: float = 6e-4
+    beta1: float = 0.9
+    beta2: float = 0.99
+    eps: float = 1e-8
+    weight_decay: float = 0.1
+    clip: float = 1.0
+
+
+@dataclass(frozen=True)
+class ScheduleConfig:
+    warmup: int = 24
+    cooldown: float = 0.0
+    shape: str = "linear"
+    min_lr: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.shape not in ("linear", "1-sqrt"):
+            raise ValueError(f"Unknown cooldown shape {self.shape}")
+        if not 0.0 <= self.cooldown <= 1.0 or self.warmup < 0:
+            raise ValueError("Expected warmup >= 0 and cooldown in [0, 1]")
+
+
+@dataclass(frozen=True)
+class HeadConfig:
+    sampled: int = 8192
+    until: float = 0.75
+    correct: bool = True
+
+
+@dataclass(frozen=True)
+class BudgetConfig:
+    steps: int = 1000
+    rows: int = 4
+    session_seconds: float = 0.0
+
+
+@dataclass(frozen=True)
+class ChecksConfig:
+    eval_every: int = 1024
+    samples_every: int = 4096
+    checkpoint_every: int = 1024
+    heartbeat_seconds: float = 60.0
+    lease_seconds: float = 600.0
+    log_every: int = 10
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    name: str
+    seed: int = 35021
+    hypothesis: str = ""
+    model: ModelSpec = field(default_factory=ModelSpec)
+    data: DataConfig = field(default_factory=DataConfig)
+    optim: OptimConfig = field(default_factory=OptimConfig)
+    schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
+    head: HeadConfig = field(default_factory=HeadConfig)
+    budget: BudgetConfig = field(default_factory=BudgetConfig)
+    checks: ChecksConfig = field(default_factory=ChecksConfig)
+
+    @property
+    def tokens_per_step(self) -> int:
+        return self.budget.rows * self.data.context
+
+    def to_dict(self) -> dict[str, Any]:
+        return json.loads(json.dumps(asdict(self)))
+
+    def recipe_hash(self) -> str:
+        """Hash of everything that shapes the trained model.
+
+        Budget, checks and the hypothesis can change between segments
+        without breaking resume. Steps stay in, since the schedule uses them.
+        """
+        d = self.to_dict()
+        d.pop("hypothesis")
+        d.pop("checks")
+        d["budget"].pop("session_seconds")
+        blob = json.dumps(d, sort_keys=True).encode()
+        return hashlib.sha256(blob).hexdigest()
+
+
+_SECTIONS = {
+    "model": ModelSpec,
+    "data": DataConfig,
+    "optim": OptimConfig,
+    "schedule": ScheduleConfig,
+    "head": HeadConfig,
+    "budget": BudgetConfig,
+    "checks": ChecksConfig,
+}
+
+
+def _build(cls, values: dict[str, Any], where: str):
+    known = {f.name for f in fields(cls)}
+    unknown = set(values) - known
+    if unknown:
+        raise ValueError(f"Unknown keys in [{where}]: {sorted(unknown)}")
+    return cls(**values)
+
+
+def from_dict(raw: dict[str, Any]) -> RunConfig:
+    raw = dict(raw)
+    top: dict[str, Any] = {}
+    for key in ("name", "seed", "hypothesis"):
+        if key in raw:
+            top[key] = raw.pop(key)
+    if "name" not in top:
+        raise ValueError("A run config needs a name")
+    for section, cls in _SECTIONS.items():
+        values = dict(raw.pop(section, {}))
+        if section == "data" and "genres" in values:
+            values["genres"] = tuple(
+                GenreSpec(g["name"], int(g["weight"]), tuple(g["shards"]))
+                for g in values["genres"]
+            )
+        top[section] = _build(cls, values, section)
+    if raw:
+        raise ValueError(f"Unknown sections: {sorted(raw)}")
+    return RunConfig(**top)
+
+
+def load(path: str | Path) -> RunConfig:
+    with open(path, "rb") as f:
+        return from_dict(tomllib.load(f))
+
+
+def replace(config: Any, **changes: Any) -> Any:
+    """dataclasses.replace that also accepts dotted keys like 'budget.steps'."""
+    from dataclasses import replace as _replace
+
+    direct = {k: v for k, v in changes.items() if "." not in k}
+    nested: dict[str, dict[str, Any]] = {}
+    for key, value in changes.items():
+        if "." in key:
+            head, rest = key.split(".", 1)
+            nested.setdefault(head, {})[rest] = value
+    for head, inner in nested.items():
+        child = getattr(config, head)
+        if not is_dataclass(child):
+            raise ValueError(f"{head} is not a section")
+        direct[head] = replace(child, **inner)
+    return _replace(config, **direct)
