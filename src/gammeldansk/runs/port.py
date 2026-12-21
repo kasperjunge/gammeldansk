@@ -1,0 +1,63 @@
+"""RunStore port: where a run's state lives.
+
+Adapters: runs.local (a directory under runs/, for tests, experiments and
+Mac-only runs) and runs.hf_hub (a private HF repo, the source of truth for
+long runs; not implemented yet).
+
+A store keeps two checkpoint slots, latest and best. It is also the lease
+store, so it implements core.lease.LeaseStore.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+from ..core.lease import Lease
+from ..core.ledger import LedgerRecord
+
+
+@dataclass(frozen=True)
+class CheckpointRef:
+    step: int
+    score: float
+    sha256: str
+    location: str
+
+
+class RunStore(Protocol):
+    name: str
+
+    # Lease (compare-and-swap)
+    def read_lease(self) -> tuple[Lease | None, str | None]: ...
+
+    def write_lease(self, lease: Lease | None, expected: str | None) -> str | None: ...
+
+    # Checkpoints
+    def latest_checkpoint(self) -> CheckpointRef | None: ...
+
+    def best_checkpoint(self) -> CheckpointRef | None: ...
+
+    def fetch_checkpoint(self, ref: CheckpointRef) -> Path:
+        """A local directory holding the checkpoint. May be a cache copy."""
+        ...
+
+    def put_checkpoint(self, local: Path, step: int, score: float) -> CheckpointRef:
+        """Store a verified local checkpoint as latest (and best if better).
+
+        Takes ownership of `local`: afterwards it may be moved or deleted.
+        Returns only after the stored copy is verified.
+        """
+        ...
+
+    # Records
+    def append_metrics(self, rows: list[dict[str, Any]]) -> None: ...
+
+    def append_samples(self, step: int, samples: list[dict[str, Any]]) -> None: ...
+
+    def append_ledger(self, record: LedgerRecord) -> None: ...
+
+    def scratch_dir(self) -> Path:
+        """Local working space for staging checkpoints. Cleared on start."""
+        ...
