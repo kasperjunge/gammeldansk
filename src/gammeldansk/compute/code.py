@@ -48,14 +48,48 @@ def publish(repo_root: Path, config_path: str | Path, run_repo: str,
         shutil.rmtree(out, ignore_errors=True)
 
 
-# Runs inside the cloud session, with HF_TOKEN set. Plain Python, no package.
-BOOTSTRAP = r'''
-import json, os, subprocess, sys, time, tempfile
-from pathlib import Path
-from huggingface_hub import hf_hub_download
+# Seconds a cloud worker's lease lives without a heartbeat. Heartbeats come
+# every [checks] heartbeat_seconds (60 s or more on hub runs: each one is a
+# commit), so 300 s survives a few missed beats and a slow checkpoint upload,
+# yet a dead session frees the run within five minutes.
+CLOUD_LEASE_SECONDS = 300
 
-def gd_worker(run_repo, provider, deadline, wait_lease, work, extra_args=()):
-    """Install the run's code from HF and run the worker until the deadline."""
+# Runs inside the cloud session, with HF_TOKEN set. Plain Python, no package.
+# The Colab notebook embeds it verbatim (compute.colab.notebook) and the
+# Kaggle kernel does too (compute.kaggle.kernel_code).
+BOOTSTRAP = r"""
+import json, os, socket, subprocess, sys, time
+from pathlib import Path
+from huggingface_hub import HfApi, hf_hub_download
+
+CONTROL_REPO = "Juunge/gd-control"
+
+def gd_next(control_repo=CONTROL_REPO, work="/tmp/gd"):
+    # The run that `gd colab` or the orchestrator handed to the next session.
+    path = hf_hub_download(control_repo, "next.json", local_dir=Path(work) / "control")
+    note = json.loads(Path(path).read_text())
+    hours = (time.time() - note["requested_at"]) / 3600
+    print(f"next.json: run {note['run']} ({note['run_repo']}) for "
+          f"{note['provider']}, requested {hours:.1f} h ago", flush=True)
+    return note
+
+def gd_session_note(control_repo, run, provider, state, deadline=None, rc=None):
+    # Tell `gd status` what this session is doing. Never fatal.
+    note = {"run": run, "provider": provider, "host": socket.gethostname(),
+            "state": state, "at": time.time(), "deadline": deadline, "rc": rc}
+    try:
+        HfApi().upload_file(path_or_fileobj=json.dumps(note).encode(),
+                            path_in_repo=f"sessions/{run}/{provider}.json",
+                            repo_id=control_repo,
+                            commit_message=f"Session {run} {provider} {state}")
+    except Exception as exc:
+        print("session note not written:", type(exc).__name__, flush=True)
+
+def gd_worker(run_repo, provider, deadline, wait_lease, work, extra_args=(),
+              lease_seconds=300, run=None, control_repo=CONTROL_REPO):
+    # Install the run's code from HF and run the worker until the deadline.
+    run = run or run_repo.split("/")[-1].removeprefix("gd-run-")
+    gd_session_note(control_repo, run, provider, "starting", deadline)
     code = Path(work) / "code"
     get = lambda name: hf_hub_download(run_repo, f"code/{name}", local_dir=code)
     version = json.loads(Path(get("version.json")).read_text())
@@ -70,7 +104,11 @@ def gd_worker(run_repo, provider, deadline, wait_lease, work, extra_args=()):
     cmd = [sys.executable, "-m", "gammeldansk.cli", "worker", "--run", config,
            "--runs-dir", str(Path(work) / "runs"), "--provider", provider,
            "--store", "hf", "--deadline", str(deadline),
-           "--wait-lease", str(wait_lease), *extra_args]
+           "--wait-lease", str(wait_lease), "--lease-seconds", str(lease_seconds),
+           *extra_args]
     print("gd worker:", version["commit"][:12], provider, flush=True)
-    return subprocess.run(cmd, env=env).returncode
-'''
+    gd_session_note(control_repo, run, provider, "training", deadline)
+    rc = subprocess.run(cmd, env=env).returncode
+    gd_session_note(control_repo, run, provider, "ended", deadline, rc)
+    return rc
+"""

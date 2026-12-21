@@ -33,7 +33,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ..code import BOOTSTRAP
+from ..code import BOOTSTRAP, CLOUD_LEASE_SECONDS
 
 SLUG = "gammeldansk-worker"
 MARK = "# gammeldansk managed worker: "
@@ -55,7 +55,7 @@ if not torch.cuda.is_available():  # e.g. an account without GPU access
     raise SystemExit("No CUDA GPU in this Kaggle session")
 {BOOTSTRAP}
 rc = gd_worker({run_repo!r}, "kaggle", T0 + {session_seconds - margin_seconds:.0f},
-               {wait_lease:.0f}, "/tmp/gd")
+               {wait_lease:.0f}, "/tmp/gd", lease_seconds={CLOUD_LEASE_SECONDS})
 shutil.rmtree("/tmp/gd", ignore_errors=True)
 if rc:
     raise SystemExit(rc)

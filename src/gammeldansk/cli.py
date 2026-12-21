@@ -6,7 +6,8 @@
     gd config --run configs/<x>.toml       print the resolved config
     gd mac plist|start|stop|status         run the worker under launchd
     gd kaggle preflight|start|status|quota run the worker on Kaggle
-    gd colab --run <x>                     publish code, print the notebook link
+    gd colab --run <x>                     publish code, point next.json, print link
+    gd colab notebook|publish              regenerate the notebook, update the gist
     gd orchestrate --run <x>               keep the run on the best provider
     gd export --run <x> --out <dir>        export the best checkpoint to HF
     gd corpus <step> ...                   the corpus pipeline (gd corpus -h)
@@ -123,6 +124,10 @@ def _train(args, kind: str) -> int:
     c = config.load(args.run)
     if args.steps:
         c = config.replace(c, **{"budget.steps": args.steps})
+    if args.lease_seconds:  # cloud workers: a short lease frees a dead session fast
+        c = config.replace(c, **{"checks.lease_seconds": args.lease_seconds})
+    if c.checks.lease_seconds < 3 * c.checks.heartbeat_seconds:
+        raise SystemExit("lease_seconds must be at least 3 x heartbeat_seconds")
     runs = Path(args.runs_dir)
     if kind == "experiment":
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
@@ -250,11 +255,42 @@ def _kaggle(args) -> int:
 
 
 def _colab(args) -> int:
+    from .compute import colab
     from .core import config
 
-    c = config.load(args.run)
-    print(json.dumps(providers(c, args.run, args.runs_dir)["colab"].start(args.run)))
+    if args.action == "notebook":
+        from .compute.colab.notebook import write
+
+        print(write(REPO / "notebooks" / "colab_worker.ipynb"))
+        return 0
+    if args.action == "publish":
+        print(colab.publish_notebook(REPO))
+        return 0
+    if not args.run:
+        raise SystemExit("gd colab start needs --run")
+    c = config.load(resolve_config(args.run))
+    print(json.dumps(providers(c, args.run, args.runs_dir)["colab"].start(
+        resolve_config(args.run))))
     return 0
+
+
+def resolve_config(run: str) -> str:
+    """A config path from a path or a run name (configs/**/<x>.toml or name = x)."""
+    if Path(run).is_file():
+        return run
+    from .core import config
+
+    candidates = sorted((REPO / "configs").rglob("*.toml"))
+    for path in candidates:
+        if path.stem == run:
+            return str(path)
+    for path in candidates:
+        try:
+            if config.load(path).name == run:
+                return str(path)
+        except Exception:
+            continue
+    raise SystemExit(f"No config for run {run!r}")
 
 
 def _orchestrate(args) -> int:
@@ -281,7 +317,7 @@ def _orchestrate(args) -> int:
         {n: all_providers[n] for n in c.providers.order if n in all_providers},
         FanOut(*notifiers),
         Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
-        dry_run=args.dry_run)
+        dry_run=args.dry_run, lost_cooldown=args.lost_cooldown)
     if args.reset:
         orch.reset(args.reset)
     orch.loop(args.interval, once=args.once)
@@ -335,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="Unix time to stop by (provider session limit)")
         p.add_argument("--wait-lease", type=float, default=0.0,
                        help="If the lease is held, ask for a handover and wait")
+        p.add_argument("--lease-seconds", type=float,
+                       help="Override [checks] lease_seconds (cloud workers)")
         p.add_argument("--store", choices=["local", "hf"],
                        help="Override the config's store kind")
         p.add_argument("--trace", action="store_true",
@@ -366,7 +404,9 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--runs-dir", default=str(REPO / "runs"))
 
     co = sub.add_parser("colab")
-    co.add_argument("--run", required=True)
+    co.add_argument("action", nargs="?", default="start",
+                    choices=["start", "notebook", "publish"])
+    co.add_argument("--run")
     co.add_argument("--runs-dir", default=str(REPO / "runs"))
 
     o = sub.add_parser("orchestrate")
@@ -378,6 +418,8 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--reset", help="Unblock a provider")
     o.add_argument("--quiet", action="store_true", help="No macOS notifications")
     o.add_argument("--install", action="store_true", help="Run it under launchd")
+    o.add_argument("--lost-cooldown", type=float, default=3600,
+                   help="Block a manual provider this long after its lease is lost")
 
     e = sub.add_parser("export")
     e.add_argument("--run", required=True)

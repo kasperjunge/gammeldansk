@@ -16,6 +16,13 @@ Each poll:
 Usable: in the order, not blocked, quota unknown or above the minimum,
 not already running or starting for this run.
 
+Lost lease: a lease that expired without a release means the worker died
+(a Colab session closed or hit its usage limit). The orchestrator notifies
+once, and a manual provider is blocked for `lost_cooldown` seconds (1 h by
+default), so the next poll starts the next provider in the order instead
+of sending the same link again. Cloud workers run with a short lease
+(compute.code.CLOUD_LEASE_SECONDS), so this happens within minutes.
+
 Blocks: a provider whose worker ended in error is blocked until Kasper
 resets it (`gd orchestrate --reset <provider>`), so nothing retries in a
 loop. A manual start (Colab link) that doesn't take the lease within the
@@ -41,6 +48,7 @@ from ..monitor.port import Notifier
 from .port import Provider
 
 MANUAL_COOLDOWN = 6 * 3600
+LOST_COOLDOWN = 3600
 
 
 @dataclass
@@ -59,11 +67,13 @@ class Orchestrator:
     def __init__(self, config: RunConfig, config_path: str, store,
                  providers: dict[str, Provider], notifier: Notifier, state_path: Path,
                  *, dry_run: bool = False, clock: Callable[[], float] = time.time,
-                 log: Callable[[str], None] = print):
+                 log: Callable[[str], None] = print,
+                 lost_cooldown: float = LOST_COOLDOWN):
         self.c, self.config_path, self.store = config, config_path, store
         self.providers, self.notifier = providers, notifier
         self.state_path, self.dry_run = Path(state_path), dry_run
         self.clock, self.log = clock, log
+        self.lost_cooldown = lost_cooldown
         self.state = (json.loads(self.state_path.read_text())
                       if self.state_path.exists() else {})
         self.state.setdefault("pending", {})  # provider -> start time
@@ -117,6 +127,17 @@ class Orchestrator:
         for name, st in statuses.items():
             self._change(f"state:{name}", st.get("state"),
                          f"{name} is {st.get('state')}", "provider")
+        if lease is not None and live is None and self.state["seen"].get(
+                "lost") != lease.token:
+            # Expired without a release: the worker died. Once per lease.
+            self.state["seen"]["lost"] = lease.token
+            dead = provider_of(lease)
+            silent = now - lease.heartbeat_at
+            self.notifier.notify("lost", f"{c.name}: {dead} lost the lease at step "
+                                 f"{step} (no heartbeat for {silent:.0f} s)")
+            self.state["pending"].pop(dead, None)
+            if getattr(self.providers.get(dead), "manual", False):
+                self._block(dead, now + self.lost_cooldown, "lease lost")
 
         # Pending starts end when the provider holds the lease, fails or times out.
         for name, started in list(self.state["pending"].items()):
@@ -199,7 +220,7 @@ class Orchestrator:
         self.state["pending"][name] = self.clock()
         if out.get("link"):
             self.notifier.notify("click", f"{self.c.name}: start {name} here: "
-                                 f"{out['link']} (RUN = {self.c.name})")
+                                 f"{out['link']} (next.json points at {self.c.name})")
         else:
             self.notifier.notify("start", f"{self.c.name}: started {name} "
                                  f"({d.reason})")
