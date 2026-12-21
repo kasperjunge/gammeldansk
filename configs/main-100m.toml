@@ -1,0 +1,101 @@
+# The long run: 108M parameters, about 2B tokens. Not started.
+# Rationale and measurements: docs/findings/recipe-and-sizing.md.
+# Before starting: publish dataset v0.15, add a `v015` entry to
+# data/catalog.py, then replace every TODO-v015 below.
+name = "main-100m"
+seed = 35021
+hypothesis = "The step 7 recipe at 108M parameters on about 2B tokens."
+
+# Qwen3-style, 768 wide x 12 deep, GQA 12/4, head 64, SwiGLU 3x, tied embeddings: 107.8M.
+[model]
+vocab = 32768
+width = 768
+depth = 12
+heads = 12
+kv_heads = 4
+head_dim = 64
+ff = 2304
+
+[data]
+repo = "Juunge/gammeldansk-development"
+revision = "TODO-v015"  # pin the v0.15 commit
+tokenizer_repo = "Juunge/gammeldansk-tokenizer"
+tokenizer_revision = "d548e5a435a6769a833de2e842fceeb463b4a068"
+tokenizer_sha256 = "1906dfb13eb18d7b65a2a9c9fc1391ebaf2b6e4f7a1a2c91c9eb6be329017573"
+catalog = "TODO-v015"  # "v015" once data/catalog.py has it
+context = 512
+lanes = 8  # genre lanes on: won at 9M on both seeds
+docs_per_block = 512
+shuffle_block = 2048
+passes = 4
+val_windows = 512
+
+# AdamW as proven at 9M. Peak LR 1e-3 at 131K tokens per update: between
+# GPT-3 125M (6e-4 at 0.5M) and the DeepSeek LLM fit for this compute
+# (about 1.7e-3 at about 250K); 9M preferred 2x the old 6e-4.
+[optim]
+lr = 1e-3
+beta1 = 0.9
+beta2 = 0.99  # beat 0.95 at 9M
+weight_decay = 0.1  # standard for AdamW LMs
+clip = 1.0  # clip 2.0 made no difference at 9M
+
+# WSD: 1% warmup, constant, then a 20% 1-sqrt cooldown to zero.
+[schedule]
+warmup = 150
+cooldown = 0.2
+shape = "1-sqrt"
+
+# Sampled 8,192-candidate head for the first 75% (faster, lower loss at
+# equal time at 9M), full vocabulary for the rest, which covers the cooldown.
+[head]
+sampled = 8192
+until = 0.75
+
+# 256 rows x 512 = 131,072 tokens per update (half the DeepSeek LLM
+# compute-optimal batch, so more updates for a data-limited run).
+# 15,360 updates = 2.01B tokens. Micro-batch 8 rows on the Mac (MLX default).
+[budget]
+steps = 15360
+rows = 256
+
+# A Mac update takes about 27 to 32 s, so 100 updates is under one hour.
+[checks]
+eval_every = 50
+samples_every = 500
+checkpoint_every = 100
+heartbeat_seconds = 60
+lease_seconds = 600
+log_every = 1
+
+[store]
+kind = "hf"
+
+[providers]
+order = ["mac", "kaggle", "colab"]
+
+# TODO-v015: replace 6/early with 15/early and 9/older with 15/older.
+[[data.genres]]
+name = "newspapers"
+weight = 9
+shards = ["6/eno", "8/press", "6/press", "6/early", "9/older", "10/briefs", "10/sections"]
+
+[[data.genres]]
+name = "books"
+weight = 5
+shards = ["6/memo", "6/dod", "9/books", "7/adl", "7/gutenberg", "12/books", "14/prose", "7/jensen"]
+
+[[data.genres]]
+name = "nonfiction"
+weight = 3
+shards = ["13/encyclopedia", "8/journals"]
+
+[[data.genres]]
+name = "debates"
+weight = 2
+shards = ["8/debates", "11/parliament", "12/parliament", "14/chamber", "7/debates"]
+
+[[data.genres]]
+name = "misc"
+weight = 1
+shards = ["14/biography", "13/technical", "13/statistics", "7/statistics", "13/journals", "7/letters", "6/baseline", "7/journals", "11/science"]

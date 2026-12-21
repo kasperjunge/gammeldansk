@@ -21,5 +21,7 @@ Runbooks:
   provider, the orchestrator and the handover test.
 - [agent-babysitting.md](docs/runbooks/agent-babysitting.md): for agents:
   start Colab in a browser, poll `gd status`, decide on each verdict.
+- [recipe-and-sizing.md](docs/findings/recipe-and-sizing.md): step 7
+  findings (mixing, clip and LR, Mac throughput) and the long-run plan.
 - [corpus](docs/corpus/README.md): the corpus pipeline (`gd corpus`),
   its sources, filters, dedup and the next dataset revision.

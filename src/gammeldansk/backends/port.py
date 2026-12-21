@@ -75,8 +75,12 @@ class Backend(Protocol):
 
 
 def default_micro_rows(device: str, context: int, rows: int) -> int:
-    """Rows per micro-batch: a token budget per device class."""
-    budget = {"mlx": 8192, "mps": 8192, "cuda": 16384, "cpu": 4096}.get(device, 4096)
+    """Rows per micro-batch: a token budget per device class.
+
+    MLX on the 16 GB Mac mini: 8 rows of 512 peak at 4.8 GiB for 108M
+    parameters; 16 rows trip memory pressure on the first step.
+    """
+    budget = {"mlx": 4096, "mps": 4096, "cuda": 16384, "cpu": 4096}.get(device, 4096)
     return max(1, min(rows, budget // context))
 
 
