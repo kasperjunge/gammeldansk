@@ -1,9 +1,10 @@
 """The worker: train one run segment wherever it runs.
 
-    acquire lease (or exit)
+    acquire lease (or exit; or ask the holder to hand over and wait)
     load latest checkpoint from the RunStore (or initialise)
     loop: train step -> heartbeat -> checks (eval, samples, checkpoint)
-    stop on: budget done, time limit, lost lease, health stop, signal
+    stop on: budget done, time limit, deadline, lost lease, handover
+             request, health stop, signal
     final checkpoint -> verify -> release lease
 
 Only ports are imported here. cli.py wires the adapters.
@@ -75,6 +76,8 @@ class Options:
     save_checkpoints: bool = True
     stop_at_step: int | None = None
     max_seconds: float | None = None
+    deadline: float | None = None  # wall clock (deps.clock) to stop by
+    wait_lease: float = 0.0  # seconds to wait for a handover if held
     stop_file: Path | None = None
     trace: Path | None = None
     log: Callable[[str], None] = print
@@ -173,6 +176,9 @@ class Worker:
             backend.init(self.c.seed)
             return 0, None, None, None, None
         ckpt = ck.load(self.d.store.fetch_checkpoint(ref))
+        evict = getattr(self.d.store, "evict_cache", None)
+        if evict:
+            evict()  # the weights are in memory now; keep one copy on disk
         meta = ckpt.meta
         if meta["config_hash"] != self.c.recipe_hash():
             raise ValueError("The latest checkpoint was trained with another recipe")
@@ -194,10 +200,26 @@ class Worker:
         with _Signals() as self._signals:
             return self._run()
 
+    def _acquire(self):
+        c, d, o = self.c, self.d, self.o
+        lease = leases.acquire(d.store, d.holder, c.checks.lease_seconds, d.clock())
+        if lease is not None or o.wait_lease <= 0:
+            return lease
+        give_up = d.clock() + o.wait_lease
+        asked = False
+        while lease is None and d.clock() < give_up:
+            if not asked:
+                asked = leases.request_handover(d.store, d.holder, d.clock())
+                if asked:
+                    self._log("handover_requested")
+            time.sleep(min(15.0, max(1.0, c.checks.heartbeat_seconds / 4)))
+            lease = leases.acquire(d.store, d.holder, c.checks.lease_seconds,
+                                   d.clock())
+        return lease
+
     def _run(self) -> Result:
         c, d, o = self.c, self.d, self.o
-        now = d.clock()
-        lease = leases.acquire(d.store, d.holder, c.checks.lease_seconds, now)
+        lease = self._acquire()
         if lease is None:
             self._log("lease_held")
             return Result("lease held")
@@ -243,6 +265,9 @@ class Worker:
                 limit = o.max_seconds or c.budget.session_seconds
                 if limit and time.monotonic() - t0 >= limit:
                     reason = "time limit"
+                    break
+                if o.deadline is not None and d.clock() >= o.deadline:
+                    reason = "deadline"
                     break
                 if o.stop_file is not None and o.stop_file.exists():
                     reason = "stop file"
@@ -301,6 +326,10 @@ class Worker:
                     if lease is None:
                         lost = True
                         reason = "lost lease"
+                        break
+                    if lease.yield_to:
+                        reason = ("stop requested" if lease.yield_to == leases.STOP
+                                  else f"handover to {lease.yield_to}")
                         break
 
                 pause = time.monotonic()

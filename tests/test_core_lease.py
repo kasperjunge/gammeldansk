@@ -59,3 +59,23 @@ def test_same_holder_takes_over_after_crash():
     b = L.acquire(s, "mac:mini", 60, now=5)
     assert b and b.token != a.token
     assert L.heartbeat(s, a, 60, now=6) is None
+
+
+def test_handover_request():
+    s = MemoryStore()
+    a = L.acquire(s, "mac:host", 10, now=0)
+    assert L.request_handover(s, "kaggle:x", now=1)
+    assert L.request_handover(s, "kaggle:x", now=1)  # idempotent
+    renewed = L.heartbeat(s, a, 10, now=2)
+    assert renewed.yield_to == "kaggle:x"  # the holder sees it
+    assert L.acquire(s, "kaggle:x", 10, now=3) is None  # still held
+    assert L.release(s, renewed)
+    b = L.acquire(s, "kaggle:x", 10, now=4)
+    assert b and b.yield_to == ""
+    assert not L.request_handover(s, "kaggle:x", now=5)  # own lease
+
+
+def test_old_lease_dict_loads():
+    d = {"holder": "h", "token": "t", "acquired_at": 0, "heartbeat_at": 0,
+         "expires_at": 1}
+    assert L.Lease.from_dict(d).yield_to == ""

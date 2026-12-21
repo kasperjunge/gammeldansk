@@ -62,6 +62,9 @@ def file_sha256(path: Path) -> str:
 
 
 def git_commit(root: Path | None = None) -> str:
+    """The code version. GD_CODE_VERSION wins: set where there is no git."""
+    if os.environ.get("GD_CODE_VERSION"):
+        return os.environ["GD_CODE_VERSION"]
     try:
         out = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=root or Path(__file__).parent,

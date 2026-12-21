@@ -33,8 +33,9 @@ packages = ["src/gammeldansk"]
 testpaths = ["tests"]
 markers = [
     "e2e: end-to-end run on real streamed data (network, HF token, minutes)",
+    "hub: against real throwaway private HF repos (network, HF write token)",
 ]
-addopts = "-m 'not e2e'"
+addopts = "-m 'not e2e and not hub'"
 
 [tool.ruff]
 line-length = 88

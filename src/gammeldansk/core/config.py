@@ -125,6 +125,31 @@ class ChecksConfig:
 
 
 @dataclass(frozen=True)
+class StoreConfig:
+    """Where run state lives. Not part of the recipe."""
+
+    kind: str = "local"
+    repo: str = ""  # default for hf: Juunge/gd-run-<name>
+
+    def __post_init__(self) -> None:
+        if self.kind not in ("local", "hf"):
+            raise ValueError(f"Unknown store kind {self.kind}")
+
+
+@dataclass(frozen=True)
+class ProvidersConfig:
+    """Orchestrator policy and session limits. Not part of the recipe."""
+
+    order: tuple[str, ...] = ("kaggle", "mac")
+    session_seconds: float = 11 * 3600  # cloud session length we ask for
+    margin_seconds: float = 900  # stop this long before a provider limit
+    min_quota_seconds: float = 3600  # skip a provider with less left
+    start_grace_seconds: float = 1800  # wait this long for a started worker
+    kaggle_accelerator: str = "NvidiaTeslaT4"
+    kaggle_token_secret: str = "HF_WRITE_TOKEN"
+
+
+@dataclass(frozen=True)
 class RunConfig:
     name: str
     seed: int = 35021
@@ -136,6 +161,12 @@ class RunConfig:
     head: HeadConfig = field(default_factory=HeadConfig)
     budget: BudgetConfig = field(default_factory=BudgetConfig)
     checks: ChecksConfig = field(default_factory=ChecksConfig)
+    store: StoreConfig = field(default_factory=StoreConfig)
+    providers: ProvidersConfig = field(default_factory=ProvidersConfig)
+
+    @property
+    def store_repo(self) -> str:
+        return self.store.repo or f"Juunge/gd-run-{self.name}"
 
     @property
     def tokens_per_step(self) -> int:
@@ -147,12 +178,13 @@ class RunConfig:
     def recipe_hash(self) -> str:
         """Hash of everything that shapes the trained model.
 
-        Budget, checks and the hypothesis can change between segments
-        without breaking resume. Steps stay in, since the schedule uses them.
+        Budget, checks, store, providers and the hypothesis can change
+        between segments without breaking resume. Steps stay in, since the
+        schedule uses them.
         """
         d = self.to_dict()
-        d.pop("hypothesis")
-        d.pop("checks")
+        for key in ("hypothesis", "checks", "store", "providers"):
+            d.pop(key)
         d["budget"].pop("session_seconds")
         blob = json.dumps(d, sort_keys=True).encode()
         return hashlib.sha256(blob).hexdigest()
@@ -166,6 +198,8 @@ _SECTIONS = {
     "head": HeadConfig,
     "budget": BudgetConfig,
     "checks": ChecksConfig,
+    "store": StoreConfig,
+    "providers": ProvidersConfig,
 }
 
 
@@ -192,6 +226,8 @@ def from_dict(raw: dict[str, Any]) -> RunConfig:
                 GenreSpec(g["name"], int(g["weight"]), tuple(g["shards"]))
                 for g in values["genres"]
             )
+        if section == "providers" and "order" in values:
+            values["order"] = tuple(values["order"])
         top[section] = _build(cls, values, section)
     if raw:
         raise ValueError(f"Unknown sections: {sorted(raw)}")
