@@ -12,7 +12,8 @@ ENO is kept. ENO has no KB IDs: an issue is matched by title and date.
   does not work: daily papers share nearly all dates.
 - Monthly series (`MONTHLY`) are matched by year and month, since ENO
   and KB date the same issue differently.
-- An ENO code without any parseable date excludes its KB titles whole.
+- ENO rows with only a year and month match KB issues by month. An ENO
+  code without any parseable month excludes its KB titles whole.
 
 The guards from v0.9 (`releases/v0.9/code/v09_older.py`) stay:
 
@@ -118,7 +119,7 @@ def eno_keys(issues: dict) -> tuple[set, set, set]:
         if info is None:
             continue
         for title in titles:
-            if not info["dates"]:
+            if not info["months"]:
                 whole.add(title)
             days.update((title, d) for d in info["dates"])
             # Undated rows with a month, and monthly series, match by month.

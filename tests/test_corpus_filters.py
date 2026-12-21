@@ -162,6 +162,7 @@ def test_overlap_eno_issues_and_older_skip(tmp_path):
             ["x", "1800-01-02", "berlingske_1800-01-02_p1_s1", "0.9", "B"],
             ["x", "1680-03-01", "danske_mercurius_1680-03-01_p1", "0.9", "M"],
             ["x", "", "corsaren_p1", "0.9", "C"],
+            ["x", "1844-02", "jp1838_1844-02_p1", "0.9", "J"],
             ["x", "1810-05", "viborg_1810-05_p1", "0.9", "V"],
             ["x", "1810-07-01", "viborg_1810-07-01_p1", "0.9", "V"]]
     buf = io.StringIO()
@@ -183,6 +184,8 @@ def test_overlap_eno_issues_and_older_skip(tmp_path):
     assert skip(doc("berlingsketidende 1800-01-03 001")) is None
     assert skip(doc("dendanskemercurius1666 1680-03-15 001")) == "eno"
     assert skip(doc("corsaren1840 1841-01-01 001")) == "eno"
+    assert skip(doc("jyllandsposten1838 1844-02-03 001")) == "eno"
+    assert skip(doc("jyllandsposten1838 1844-03-03 001")) is None
     assert skip(doc("viborgstiftstidende 1810-05-07 001")) == "eno"
     assert skip(doc("viborgstiftstidende 1810-06-07 001")) is None
     assert skip(doc("dagen1803 1837-07-13 001")) == "sampled"
