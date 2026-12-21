@@ -14,7 +14,9 @@ Each poll:
 - notify on every change: holder, provider states, starts, blocks.
 
 Usable: in the order, not blocked, quota unknown or above the minimum,
-not already running or starting for this run.
+not already running or starting for this run, and for the Mac, the GPU
+lock (compute.lock) not held by another process. Each unusable provider
+gets a reason in `info["why_not"]`.
 
 Lost lease: a lease that expired without a release means the worker died
 (a Colab session closed or hit its usage limit). The orchestrator notifies
@@ -45,6 +47,7 @@ from typing import Any
 from ..core.config import RunConfig
 from ..core.lease import Lease
 from ..monitor.port import Notifier
+from .lock import gpu_lock_holder
 from .port import Provider
 
 MANUAL_COOLDOWN = 6 * 3600
@@ -68,12 +71,14 @@ class Orchestrator:
                  providers: dict[str, Provider], notifier: Notifier, state_path: Path,
                  *, dry_run: bool = False, clock: Callable[[], float] = time.time,
                  log: Callable[[str], None] = print,
-                 lost_cooldown: float = LOST_COOLDOWN):
+                 lost_cooldown: float = LOST_COOLDOWN,
+                 runs_dir: str | Path | None = None):
         self.c, self.config_path, self.store = config, config_path, store
         self.providers, self.notifier = providers, notifier
         self.state_path, self.dry_run = Path(state_path), dry_run
         self.clock, self.log = clock, log
         self.lost_cooldown = lost_cooldown
+        self.runs_dir = runs_dir  # where the Mac GPU lock lives; None: skip
         self.state = (json.loads(self.state_path.read_text())
                       if self.state_path.exists() else {})
         self.state.setdefault("pending", {})  # provider -> start time
@@ -158,35 +163,29 @@ class Orchestrator:
             if until != math.inf and float(until) <= now:
                 self.state["blocked"].pop(name)
 
+        order = [n for n in p.order if n in self.providers]
+        why_not = {n: r for n in order if (r := self._why_not(
+            n, holder, statuses, quotas))}
         info = {"step": step, "holder": holder, "statuses": statuses,
                 "quotas": quotas, "pending": dict(self.state["pending"]),
-                "blocked": dict(self.state["blocked"])}
+                "blocked": dict(self.state["blocked"]), "why_not": why_not}
         if step >= c.budget.steps and live is None:
             self._change("done", True, f"done at step {step}", "done")
             self._save()
             return Decision("none", reason="run done", info=info)
 
-        order = [n for n in p.order if n in self.providers]
-
         def rank(name: str | None) -> int:
             return order.index(name) if name in order else len(order)
 
-        def usable(name: str) -> bool:
-            if name in self.state["blocked"] or name == holder:
-                return False
-            q = quotas.get(name)
-            if q is not None and q < p.min_quota_seconds:
-                return False
-            return statuses.get(name, {}).get("state") != "running"
-
         starting = [n for n in self.state["pending"] if n != holder]
-        best = next((n for n in order if usable(n)), None)
+        best = next((n for n in order if n not in why_not), None)
         decision = Decision("none", info=info)
         if live is None:
             if starting:
                 decision.reason = f"waiting for {starting[0]} to take the lease"
             elif best is None:
-                decision.reason = "no usable provider"
+                decision.reason = "no usable provider: " + "; ".join(
+                    f"{n} {r}" for n, r in why_not.items())
                 self._change("stuck", True, "no usable provider", "stuck")
             else:
                 decision = Decision("start", best, "no live lease", info)
@@ -203,6 +202,25 @@ class Orchestrator:
             self._start(decision)
         self._save()
         return decision
+
+    def _why_not(self, name: str, holder: str | None, statuses: dict,
+                 quotas: dict) -> str:
+        """Why a provider can't start now; empty if it can."""
+        reasons = []
+        if name in self.state["blocked"]:
+            reasons.append("blocked")
+        if name == holder:
+            reasons.append("holds the lease")
+        q = quotas.get(name)
+        if q is not None and q < self.c.providers.min_quota_seconds:
+            reasons.append("quota exhausted")
+        if statuses.get(name, {}).get("state") == "running":
+            reasons.append("running")
+        if name == "mac" and self.runs_dir is not None:
+            pid = gpu_lock_holder(self.runs_dir)
+            if pid is not None:
+                reasons.append(f"GPU busy (pid {pid})")
+        return ", ".join(reasons)
 
     def _start(self, d: Decision) -> None:
         name = d.provider

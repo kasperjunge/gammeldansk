@@ -353,7 +353,8 @@ def _orchestrate(args) -> int:
         {n: all_providers[n] for n in c.providers.order if n in all_providers},
         FanOut(*notifiers),
         Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
-        dry_run=args.dry_run, lost_cooldown=args.lost_cooldown)
+        dry_run=args.dry_run, lost_cooldown=args.lost_cooldown,
+        runs_dir=args.runs_dir)
     if args.reset:
         orch.reset(args.reset)
     orch.loop(args.interval, once=args.once)

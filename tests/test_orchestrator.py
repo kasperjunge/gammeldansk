@@ -117,3 +117,32 @@ def test_done_and_dry_run(tmp_path):
     assert any(e == "dry-run" for e, _ in notes.events)
     store.step = 1000
     assert o.poll().reason == "run done"
+
+
+def test_mac_gpu_lock_makes_mac_unavailable(tmp_path):
+    import os
+
+    o, store, provs, notes, clock = make(tmp_path, order=("mac", "kaggle"))
+    o.runs_dir = tmp_path
+    lock = tmp_path / ".gpu.lock"
+    lock.write_text(f"pid {os.getpid()}\n")  # another live process holds it
+    d = o.poll()
+    assert provs["mac"].started == 0
+    assert (d.action, d.provider) == ("start", "kaggle")
+    assert d.info["why_not"]["mac"] == f"GPU busy (pid {os.getpid()})"
+
+
+def test_mac_gpu_lock_alone_leaves_no_usable_provider(tmp_path):
+    import os
+
+    o, store, provs, notes, clock = make(tmp_path, order=("mac",))
+    o.runs_dir = tmp_path
+    (tmp_path / ".gpu.lock").write_text(f"pid {os.getpid()}\n")
+    d = o.poll()
+    assert d.action == "none" and "mac GPU busy" in d.reason
+    assert provs["mac"].started == 0
+    (tmp_path / ".gpu.lock").write_text("")  # released
+    clock[0] += 10
+    d = o.poll()
+    assert (d.action, d.provider) == ("start", "mac") and "mac" not in d.info[
+        "why_not"]

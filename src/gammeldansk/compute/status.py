@@ -20,13 +20,13 @@ lock or writes to a repo.
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from ..core.lease import Lease
+from .lock import gpu_lock_holder
 
 START_WINDOW = 1800  # a session note this recent counts as starting
 
@@ -93,25 +93,6 @@ class RunView:
                 except json.JSONDecodeError:
                     pass
         return rows
-
-
-def gpu_lock_holder(runs_dir: str | Path) -> int | None:
-    """PID holding runs/.gpu.lock, if that process is alive. Never locks."""
-    path = Path(runs_dir) / ".gpu.lock"
-    try:
-        text = path.read_text().strip()
-    except OSError:
-        return None
-    if not text.startswith("pid "):
-        return None
-    try:
-        pid = int(text.split()[1])
-        os.kill(pid, 0)
-    except (ValueError, IndexError, ProcessLookupError):
-        return None
-    except PermissionError:
-        pass  # alive, owned by someone else
-    return pid
 
 
 def provider_report(name: str, prov, run: str, *, blocked: dict, min_quota: float,

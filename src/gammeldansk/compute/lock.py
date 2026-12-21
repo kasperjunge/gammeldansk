@@ -1,4 +1,8 @@
-"""GPU lock: one training process per machine, as a file lock under runs/."""
+"""GPU lock: one training process per machine, as a file lock under runs/.
+
+gpu_lock_holder() reads the holder without locking: status and the
+orchestrator use it to see that the Mac GPU is busy.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,25 @@ from pathlib import Path
 
 class Busy(RuntimeError):
     pass
+
+
+def gpu_lock_holder(runs_dir: str | Path) -> int | None:
+    """PID holding runs/.gpu.lock, if that process is alive. Never locks."""
+    path = Path(runs_dir) / ".gpu.lock"
+    try:
+        text = path.read_text().strip()
+    except OSError:
+        return None
+    if not text.startswith("pid "):
+        return None
+    try:
+        pid = int(text.split()[1])
+        os.kill(pid, 0)
+    except (ValueError, IndexError, ProcessLookupError):
+        return None
+    except PermissionError:
+        pass  # alive, owned by someone else
+    return pid
 
 
 @contextmanager
