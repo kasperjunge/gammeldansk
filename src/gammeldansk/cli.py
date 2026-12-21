@@ -5,6 +5,9 @@
     gd board path|sync|serve|install       the TensorBoard, synced from HF
     gd config --run configs/<x>.toml       print the resolved config
     gd mac plist|start|stop|status         run the worker under launchd
+    gd kaggle preflight|start|status|quota run the worker on Kaggle
+    gd colab --run <x>                     publish code, print the notebook link
+    gd orchestrate --run <x>               keep the run on the best provider
     gd export --run <x> --out <dir>        export the best checkpoint to HF
 """
 
@@ -17,6 +20,7 @@ import os
 import platform
 import socket
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -199,6 +203,86 @@ def _mac(args) -> int:
     return 0
 
 
+def providers(c, config_path: str, runs_dir) -> dict:
+    """Every provider adapter, wired to the run's lease for stop and status."""
+    from .compute.colab import ColabProvider
+    from .compute.kaggle import KaggleProvider
+    from .compute.mac import MacProvider
+    from .core import lease as leases
+
+    def request_stop(run: str) -> bool:
+        return leases.request_handover(open_store(c, runs_dir), leases.STOP,
+                                       time.time())
+
+    def read_lease(run: str):
+        return open_store(c, runs_dir).read_lease()[0]
+
+    p = c.providers
+    return {
+        "mac": MacProvider(REPO, runs_dir),
+        "kaggle": KaggleProvider(
+            REPO, Path(runs_dir), accelerator=p.kaggle_accelerator,
+            token_secret=p.kaggle_token_secret, session_seconds=p.session_seconds,
+            margin_seconds=p.margin_seconds, request_stop=request_stop),
+        "colab": ColabProvider(REPO, read_lease=read_lease, request_stop=request_stop),
+    }
+
+
+def _kaggle(args) -> int:
+    from .core import config
+
+    c = config.load(args.run)
+    k = providers(c, args.run, args.runs_dir)["kaggle"]
+    if args.action == "preflight":
+        print(json.dumps(k.preflight(c.store_repo)))
+    elif args.action == "start":
+        print(json.dumps(k.start(args.run)))
+    elif args.action == "status":
+        print(json.dumps(k.status(c.name)))
+    else:
+        print(json.dumps({"quota_hours": round(k.quota_seconds() / 3600, 2)}))
+    return 0
+
+
+def _colab(args) -> int:
+    from .core import config
+
+    c = config.load(args.run)
+    print(json.dumps(providers(c, args.run, args.runs_dir)["colab"].start(args.run)))
+    return 0
+
+
+def _orchestrate(args) -> int:
+    from .compute.orchestrator import Orchestrator
+    from .core import config
+    from .monitor.port import FanOut, LogNotifier
+
+    logging.disable(logging.WARNING)
+    c = config.load(args.run)
+    if args.install:
+        from .compute.mac import install_orchestrator
+
+        print(install_orchestrator(c.name, args.run, REPO, args.runs_dir,
+                                   args.interval))
+        return 0
+    notifiers = [LogNotifier()]
+    if sys.platform == "darwin" and not args.quiet:
+        from .monitor.macos_notify import MacNotifier
+
+        notifiers.append(MacNotifier())
+    all_providers = providers(c, args.run, args.runs_dir)
+    orch = Orchestrator(
+        c, str(Path(args.run).resolve()), open_store(c, args.runs_dir),
+        {n: all_providers[n] for n in c.providers.order if n in all_providers},
+        FanOut(*notifiers),
+        Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
+        dry_run=args.dry_run)
+    if args.reset:
+        orch.reset(args.reset)
+    orch.loop(args.interval, once=args.once)
+    return 0
+
+
 def _export(args) -> int:
     from .core import checkpoint as ck
     from .core import config
@@ -266,6 +350,25 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--run", required=True)
     m.add_argument("--runs-dir", default=str(REPO / "runs"))
 
+    k = sub.add_parser("kaggle")
+    k.add_argument("action", choices=["preflight", "start", "status", "quota"])
+    k.add_argument("--run", required=True)
+    k.add_argument("--runs-dir", default=str(REPO / "runs"))
+
+    co = sub.add_parser("colab")
+    co.add_argument("--run", required=True)
+    co.add_argument("--runs-dir", default=str(REPO / "runs"))
+
+    o = sub.add_parser("orchestrate")
+    o.add_argument("--run", required=True)
+    o.add_argument("--runs-dir", default=str(REPO / "runs"))
+    o.add_argument("--interval", type=float, default=120)
+    o.add_argument("--once", action="store_true", help="One poll, then exit")
+    o.add_argument("--dry-run", action="store_true", help="Decide, start nothing")
+    o.add_argument("--reset", help="Unblock a provider")
+    o.add_argument("--quiet", action="store_true", help="No macOS notifications")
+    o.add_argument("--install", action="store_true", help="Run it under launchd")
+
     e = sub.add_parser("export")
     e.add_argument("--run", required=True)
     e.add_argument("--out", required=True)
@@ -281,6 +384,12 @@ def main(argv: list[str] | None = None) -> int:
         return _mac(args)
     if args.command == "export":
         return _export(args)
+    if args.command == "kaggle":
+        return _kaggle(args)
+    if args.command == "colab":
+        return _colab(args)
+    if args.command == "orchestrate":
+        return _orchestrate(args)
     from .core import config
 
     c = config.load(args.run)

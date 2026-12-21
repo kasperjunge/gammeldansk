@@ -7,8 +7,9 @@ PKG = Path(__file__).parents[1] / "src" / "gammeldansk"
 ADAPTERS = (
     "backends.mlx", "backends.torch", "backends.registry",
     "runs.local", "runs.hf_hub", "runs.registry",
-    "compute.mac", "data.hf_parquet",
-    "monitor.tensorboard", "monitor.mac_health",
+    "compute.mac", "compute.kaggle", "compute.colab", "data.hf_parquet",
+    "monitor.tensorboard", "monitor.mac_health", "monitor.board_sync",
+    "monitor.board_serve", "monitor.macos_notify",
 )
 
 
@@ -45,3 +46,9 @@ def test_train_never_imports_an_adapter():
         for name in imports(path):
             assert not any(name.startswith(f"gammeldansk.{a}") for a in ADAPTERS), (
                 f"{path.name} imports adapter {name}")
+
+
+def test_orchestrator_never_imports_an_adapter():
+    for name in imports(PKG / "compute" / "orchestrator.py"):
+        assert not any(name.startswith(f"gammeldansk.{a}") for a in ADAPTERS), (
+            f"orchestrator imports adapter {name}")

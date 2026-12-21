@@ -71,3 +71,17 @@ class LogNotifier:
     def notify(self, event: str, message: str) -> None:
         print(json.dumps({"notify": event, "message": message}), file=sys.stderr,
               flush=True)
+
+
+class FanOut:
+    """Send each notification to several notifiers; one failing is ignored."""
+
+    def __init__(self, *notifiers: Notifier):
+        self.notifiers = notifiers
+
+    def notify(self, event: str, message: str) -> None:
+        for n in self.notifiers:
+            try:
+                n.notify(event, message)
+            except Exception:
+                pass

@@ -4,8 +4,13 @@ The network is Hugging Face Transformers' Qwen3ForCausalLM, so parameter
 names match the portable checkpoint and the export directly. Master
 weights stay FP32. Precision follows the device:
 
-- CUDA with BF16 support: BF16 autocast.
-- Older CUDA (T4 class): FP16 autocast with a dynamic loss scaler.
+- CUDA with native BF16 (Ampere and newer, compute capability 8+): BF16
+  autocast.
+- Older CUDA (T4 is 7.5, P100 is 6.0): FP16 autocast with a dynamic loss
+  scaler. torch.cuda.is_bf16_supported() is not used: it reports emulated
+  BF16 as supported on a T4, which is slow.
+- One GPU. On a Kaggle T4 x2 the worker uses the first GPU only; DDP
+  would change the step math and isn't worth it for these model sizes.
 - MPS: BF16 autocast.
 - CPU: FP32.
 """
@@ -39,7 +44,7 @@ def pick_device(device: str | None) -> str:
 
 def pick_precision(device: str) -> str:
     if device == "cuda":
-        return "bf16" if torch.cuda.is_bf16_supported() else "fp16"
+        return "bf16" if torch.cuda.get_device_capability()[0] >= 8 else "fp16"
     if device == "mps":
         return "bf16"
     return "fp32"

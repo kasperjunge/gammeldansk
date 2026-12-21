@@ -67,30 +67,75 @@ class MacProvider:
     def _domain(self) -> str:
         return f"gui/{os.getuid()}"
 
-    def start(self, config_path: str) -> None:
+    def start(self, config_path: str) -> dict[str, Any]:
         from ...core.config import load
 
         run = load(config_path).name
         path = self.write_plist(run, config_path)
+        # A worker that exited cleanly stays loaded; reload it to start again.
+        if self.status(run).get("state") != "running":
+            self.stop(run)
         subprocess.run(["launchctl", "bootstrap", self._domain(), str(path)],
                        check=True)
+        return {"provider": self.name, "label": label(run)}
 
     def stop(self, run: str) -> None:
         subprocess.run(["launchctl", "bootout", f"{self._domain()}/{label(run)}"],
-                       check=False)
+                       capture_output=True, check=False)
 
     def status(self, run: str) -> dict[str, Any]:
         out = subprocess.run(["launchctl", "print", f"{self._domain()}/{label(run)}"],
                              capture_output=True, text=True)
         if out.returncode:
-            return {"loaded": False}
+            return {"loaded": False, "state": "idle"}
         info: dict[str, Any] = {"loaded": True}
         for line in out.stdout.splitlines():
             line = line.strip()
             for key in ("state", "pid", "last exit code"):
                 if line.startswith(key + " ="):
-                    info[key.replace(" ", "_")] = line.split("=", 1)[1].strip()
+                    info.setdefault(key.replace(" ", "_"),
+                                    line.split("=", 1)[1].strip())
+        info["state"] = "running" if info.get("state") == "running" else "idle"
         return info
 
     def quota_seconds(self) -> float | None:
         return None
+
+
+ORCHESTRATOR = "tech.gammeldansk.orchestrator"
+
+
+def install_orchestrator(run: str, config_path: str, repo: str | Path,
+                         runs_dir: str | Path, interval: float = 120,
+                         uv: str | None = None) -> Path:
+    """Run `gd orchestrate` for one run under launchd, always restarted."""
+    repo, runs_dir = Path(repo).resolve(), Path(runs_dir).resolve()
+    logs = runs_dir / "orchestrator"
+    logs.mkdir(parents=True, exist_ok=True)
+    name = f"{ORCHESTRATOR}.{run}"
+    spec = {
+        "Label": name,
+        "ProgramArguments": [
+            uv or shutil.which("uv") or "uv", "run", "--project", str(repo),
+            "--extra", "kaggle", "gd", "orchestrate",
+            "--run", str(Path(config_path).resolve()), "--runs-dir", str(runs_dir),
+            "--interval", str(int(interval)),
+        ],
+        "WorkingDirectory": str(repo),
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "ThrottleInterval": 60,
+        "ProcessType": "Background",
+        "StandardOutPath": str(logs / f"{run}.out.log"),
+        "StandardErrorPath": str(logs / f"{run}.err.log"),
+        "EnvironmentVariables": {"PYTHONUNBUFFERED": "1",
+                                 "HF_HUB_DISABLE_PROGRESS_BARS": "1"},
+    }
+    path = Path("~/Library/LaunchAgents").expanduser() / f"{name}.plist"
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{domain}/{name}"],
+                   capture_output=True, check=False)
+    with open(path, "wb") as f:
+        plistlib.dump(spec, f)
+    subprocess.run(["launchctl", "bootstrap", domain, str(path)], check=True)
+    return path
