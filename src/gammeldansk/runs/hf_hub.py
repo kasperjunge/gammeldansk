@@ -211,7 +211,8 @@ class HfHubRunStore:
         text = self.read_text("slots.json", revision)
         return json.loads(text) if text else {}
 
-    def _ref(self, entry: dict | None, slot: str, revision: str) -> CheckpointRef | None:
+    def _ref(self, entry: dict | None, slot: str,
+             revision: str) -> CheckpointRef | None:
         if not entry:
             return None
         return CheckpointRef(entry["step"], entry["score"], entry["sha256"],

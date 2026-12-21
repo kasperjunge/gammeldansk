@@ -12,7 +12,9 @@
   next heartbeat with a final checkpoint. The session timeout is the
   backstop.
 - quota: Kaggle's quota API (30 h a week). If it fails, an estimate from
-  our own start log (runs/providers/kaggle-usage.jsonl).
+  our own start log (runs/providers/kaggle-usage.jsonl). Zero until
+  `gd kaggle preflight` has passed (GPU, internet, secret, HF access), so
+  the orchestrator never starts a kernel that can't train.
 
 One GPU: CUDA_VISIBLE_DEVICES=0, also on T4 x2. Prefer T4 over P100:
 recent PyTorch wheels dropped P100 (sm_60) kernels.
@@ -48,6 +50,9 @@ T0 = time.time()
 from kaggle_secrets import UserSecretsClient
 os.environ["HF_TOKEN"] = UserSecretsClient().get_secret({token_secret!r})
 os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+import torch
+if not torch.cuda.is_available():  # e.g. an account without GPU access
+    raise SystemExit("No CUDA GPU in this Kaggle session")
 {BOOTSTRAP}
 rc = gd_worker({run_repo!r}, "kaggle", T0 + {session_seconds - margin_seconds:.0f},
                {wait_lease:.0f}, "/tmp/gd")
@@ -58,7 +63,14 @@ if rc:
 
 
 PREFLIGHT = """{mark}preflight
-import os
+import os, socket
+try:
+    socket.gethostbyname("huggingface.co")
+    print("GD_NET ok", flush=True)
+except Exception as exc:
+    print("GD_NET", type(exc).__name__, flush=True)
+import torch
+print("GD_GPU", "ok" if torch.cuda.is_available() else "none", flush=True)
 from kaggle_secrets import UserSecretsClient
 try:
     token = UserSecretsClient().get_secret({secret!r})
@@ -187,7 +199,17 @@ class KaggleProvider:
             raise RuntimeError("Kaggle stop needs the run's lease store")
         self.request_stop(run)
 
+    def ready(self) -> bool:
+        path = self.runs_dir / "providers" / "kaggle-preflight.json"
+        if not path.exists():
+            return False
+        r = json.loads(path.read_text())
+        return (r.get("gpu"), r.get("net"), r.get("secret"), r.get("hf")) == (
+            "ok", "ok", "present", "ok")
+
     def quota_seconds(self) -> float | None:
+        if not self.ready():
+            return 0.0
         try:
             q = self._api().quota_view().gpu_quota
             left = q.total_time_allowed - q.time_used - q.time_reserved
@@ -210,10 +232,11 @@ class KaggleProvider:
         v = version or self._state().get("version")
         return self._api().kernels_logs(f"{self.ref()}/{v}" if v else self.ref())
 
-    def preflight(self, run_repo: str, wait: float = 600) -> dict[str, str]:
-        """CPU-only check that the secret is attached and HF answers."""
+    def preflight(self, run_repo: str, wait: float = 900) -> dict[str, str]:
+        """Check GPU, internet, the secret and HF access. Uses about a minute
+        of GPU quota. All four must be "ok"/"present" before a real start."""
         code = PREFLIGHT.format(mark=MARK, secret=self.token_secret, repo=run_repo)
-        version = self._push(code, 600, False, "preflight")
+        version = self._push(code, 300, True, "preflight")
         give_up = time.time() + wait
         state = "running"
         while time.time() < give_up:
@@ -224,7 +247,10 @@ class KaggleProvider:
             time.sleep(15)
         out = {"kaggle": state}
         for line in self.logs(version).splitlines():
-            m = re.search(r"GD_(SECRET|HF) (\w+)", line)
+            m = re.search(r"GD_(SECRET|HF|NET|GPU) (\w+)", line)
             if m:
                 out[m.group(1).lower()] = m.group(2)
+        path = self.runs_dir / "providers" / "kaggle-preflight.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({**out, "checked": time.time()}))
         return out

@@ -134,8 +134,8 @@ class LocalRunStore:
         self._append("metrics.jsonl", [json.dumps(r, allow_nan=False) for r in rows])
 
     def append_samples(self, step: int, samples: list[dict[str, Any]]) -> None:
-        self._append("samples.jsonl",
-                     [json.dumps({"step": step, "samples": samples}, ensure_ascii=False)])
+        row = {"step": step, "samples": samples}
+        self._append("samples.jsonl", [json.dumps(row, ensure_ascii=False)])
 
     def append_ledger(self, record: LedgerRecord) -> None:
         self._append("ledger.jsonl", [record.to_json()])
