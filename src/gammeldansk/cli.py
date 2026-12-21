@@ -9,6 +9,7 @@
     gd colab --run <x>                     publish code, point next.json, print link
     gd colab notebook|publish              regenerate the notebook, update the gist
     gd orchestrate --run <x>               keep the run on the best provider
+    gd status --run <x> [--json]           read-only run status for babysitters
     gd export --run <x> --out <dir>        export the best checkpoint to HF
     gd corpus <step> ...                   the corpus pipeline (gd corpus -h)
 """
@@ -293,6 +294,38 @@ def resolve_config(run: str) -> str:
     raise SystemExit(f"No config for run {run!r}")
 
 
+def _status(args) -> int:
+    from .compute import control
+    from .compute.status import report, text
+    from .core import config
+
+    logging.disable(logging.WARNING)
+    path = resolve_config(args.run)
+    c = config.load(path)
+    if c.store.kind == "hf":
+        from .runs.hf_hub import HfHubRunStore
+
+        store = HfHubRunStore(c.store_repo, c.name, Path(args.runs_dir) / ".status",
+                              provider="status", create=False)
+    else:
+        from .runs.local import LocalRunStore
+
+        store = LocalRunStore(args.runs_dir, c.name)
+    all_providers = providers(c, path, args.runs_dir)
+    hub = c.store.kind == "hf"
+    r = report(
+        c, store,
+        {n: all_providers[n] for n in c.providers.order if n in all_providers},
+        now=time.time(),
+        read_next=(lambda: control.read_next(repo=args.control)) if hub else None,
+        read_session=((lambda p: control.read_session(c.name, p, repo=args.control))
+                      if hub else None),
+        orchestrator_state=Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
+        runs_dir=args.runs_dir, stall_seconds=args.stall_seconds)
+    print(json.dumps(r, indent=1) if args.json else text(r))
+    return 0
+
+
 def _orchestrate(args) -> int:
     from .compute.orchestrator import Orchestrator
     from .core import config
@@ -421,6 +454,15 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--lost-cooldown", type=float, default=3600,
                    help="Block a manual provider this long after its lease is lost")
 
+    st = sub.add_parser("status")
+    st.add_argument("--run", required=True, help="Config path or run name")
+    st.add_argument("--runs-dir", default=str(REPO / "runs"))
+    st.add_argument("--json", action="store_true")
+    st.add_argument("--stall-seconds", type=float,
+                    help="Heartbeat age that counts as stalled (default 2.5 x beat)")
+    st.add_argument("--control", default="Juunge/gd-control",
+                    help="Control repo with next.json and session notes")
+
     e = sub.add_parser("export")
     e.add_argument("--run", required=True)
     e.add_argument("--out", required=True)
@@ -442,6 +484,8 @@ def main(argv: list[str] | None = None) -> int:
         return _colab(args)
     if args.command == "orchestrate":
         return _orchestrate(args)
+    if args.command == "status":
+        return _status(args)
     from .core import config
 
     c = config.load(args.run)
