@@ -54,21 +54,21 @@ import json, os, subprocess, sys, time, tempfile
 from pathlib import Path
 from huggingface_hub import hf_hub_download
 
-def gd_worker(run_repo, provider, deadline, wait_lease, work, extra_pip=()):
+def gd_worker(run_repo, provider, deadline, wait_lease, work, extra_args=()):
     """Install the run's code from HF and run the worker until the deadline."""
     code = Path(work) / "code"
     get = lambda name: hf_hub_download(run_repo, f"code/{name}", local_dir=code)
     version = json.loads(Path(get("version.json")).read_text())
     wheel = get(version["wheel"])
     config = get("config.toml")
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", wheel + "[torch]",
-                    *extra_pip], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", wheel + "[torch]"],
+                   check=True)
     env = dict(os.environ, GD_CODE_VERSION=version["commit"], PYTHONUNBUFFERED="1",
                HF_HUB_DISABLE_PROGRESS_BARS="1")
     cmd = [sys.executable, "-m", "gammeldansk.cli", "worker", "--run", config,
            "--runs-dir", str(Path(work) / "runs"), "--provider", provider,
            "--store", "hf", "--deadline", str(deadline),
-           "--wait-lease", str(wait_lease)]
+           "--wait-lease", str(wait_lease), *extra_args]
     print("gd worker:", version["commit"][:12], provider, flush=True)
     return subprocess.run(cmd, env=env).returncode
 '''

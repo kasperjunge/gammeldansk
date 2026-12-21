@@ -43,15 +43,15 @@ sampled = 8192
 until = 0.5
 
 [budget]
-steps = 300
+steps = 3000
 rows = 8
 
 [checks]
-eval_every = 100
-samples_every = 100
-checkpoint_every = 100
-heartbeat_seconds = 20
-lease_seconds = 120
+eval_every = 250
+samples_every = 500
+checkpoint_every = 250
+heartbeat_seconds = 5
+lease_seconds = 60
 log_every = 10
 
 [store]
