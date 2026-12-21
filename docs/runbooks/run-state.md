@@ -42,6 +42,8 @@ records part closes at about 1 MB and the next one starts.
   is one commit, so keep `heartbeat_seconds` at 60 or more for real
   runs. At 5 s (the tiny test) each commit costs about a second of
   training time.
+- Cloud workers hold a 300 s lease, so a dead session frees the run
+  within five minutes ([providers.md](providers.md), Lease timing).
 
 Race test (`uv run pytest -m hub -s tests/test_hf_hub.py`, against a
 throwaway private repo that the test deletes): two threads read the same

@@ -75,28 +75,70 @@ Other commands: `gd kaggle start|status|quota --run <x>`.
 ## Colab
 
 Colab has no API to start a session, so its adapter's `start` publishes
-the code and returns the notebook link:
+the code, points `next.json` in the control repo `Juunge/gd-control` at
+the run, and returns the notebook link:
 
-`https://colab.research.google.com/github/kasperjunge/gammeldansk/blob/main/notebooks/colab_worker.ipynb`
+`https://colab.research.google.com/gist/kasperjunge/90e3180c53e1a1884be7dee373a1dfad/colab_worker.ipynb`
 
-The orchestrator sends it as a notification. To run:
+- The notebook is generated from `compute/colab/notebook.py`, which embeds
+  `compute/code.py` `BOOTSTRAP` verbatim (`gd colab notebook`). A test
+  fails if `notebooks/colab_worker.ipynb` drifts from it.
+- It is published as a secret GitHub gist (`gd colab publish`), because
+  Colab opens a gist without GitHub access, while the private repo needs
+  Colab to have GitHub authorised. Drive would need a Drive upload step
+  and sharing settings; a gist is one `gh` call and a stable link. The
+  notebook holds no secrets: it reads `HF_TOKEN` from Colab secrets.
+- With `RUN` empty (the default) the notebook takes the run from
+  `next.json`, so the person or agent who opens it types nothing. `RUN`
+  still overrides it.
+- The bootstrap writes `sessions/<run>/<provider>.json` to the control
+  repo when it starts, trains and ends, with the deadline and exit code.
+  `gd status` reads it. Kaggle runs the same bootstrap.
 
-1. Open the link (Colab needs access to the private GitHub repo once).
-2. Runtime > Change runtime type: a GPU.
-3. Secrets (key icon): add `HF_TOKEN` and allow the notebook to use it.
-4. Set `RUN` to the run name, then Runtime > Run all.
+To run: open the link, Runtime > Change runtime type > a GPU, Runtime >
+Run all, "Run anyway", "Grant access" to the `HF_TOKEN` secret. The
+step-by-step version for browser agents is
+[agent-babysitting.md](agent-babysitting.md).
 
 The notebook stops `MARGIN_MINUTES` before `MAX_HOURS` (default 11 h,
 under Colab's 12 h limit) with a final checkpoint and a lease release.
 If another worker holds the run, it asks for a handover and waits up to
-`WAIT_LEASE_MINUTES`. Status comes from the lease: Colab is "running"
-while a `colab:` holder has it. `gd colab --run <x>` publishes the code
-and prints the link by hand.
+`WAIT_LEASE_MINUTES`. Without a CUDA GPU on Colab it stops at the GPU
+cell. Status comes from the lease: Colab is "running" while a `colab:`
+holder has a live lease, and "lost" when that lease expired.
 
-The notebook was checked locally, not on Colab: its cells ran in a
-throwaway venv on the Mac (no `google.colab`, so the token came from the
-cached HF login, and the worker used torch on MPS). That run is the
-middle segment of the handover test below.
+Checked on 2026-12-21, locally, not on Colab: the generated notebook's
+cells ran in a throwaway venv on CPU against throwaway private run and
+control repos. With `RUN` empty it took the run from `next.json` and
+trained; killed mid-run, `gd status` showed `lost` 71 s after the last
+heartbeat (60 s test lease); `gd orchestrate --dry-run` chose the Mac
+and blocked Colab; a second start resumed from step 500 and finished at
+3,000. The gist link answers 200 without a GitHub login.
+
+## Lease timing for cloud workers
+
+- Cloud workers run with `--lease-seconds 300` (`CLOUD_LEASE_SECONDS`).
+  The worker refuses a lease shorter than three heartbeats.
+- Heartbeats stay at `[checks] heartbeat_seconds` = 60 s or more on hub
+  runs: each one is a commit.
+- A lease that expires without a release means the worker died. The
+  orchestrator notifies `lost` once, blocks a manual provider (Colab) for
+  `--lost-cooldown` (3600 s), and starts the next provider in the order
+  at its next poll. With a 120 s poll, that is at most about 7 minutes
+  after the last heartbeat.
+- Heartbeats run between training steps, not during an eval or a
+  checkpoint upload. A pause longer than the lease's remaining time
+  loses the lease: the worker stops without a final checkpoint and the
+  next one resumes from the last. For large models, raise
+  `LEASE_SECONDS` so it covers a checkpoint upload.
+
+## Babysitting
+
+`gd status --run <config or name> [--json]` reports the lease, progress,
+speed, checkpoint, validation loss, deadline, each provider's
+availability and a verdict (`healthy`, `stalled`, `lost`, `starting`,
+`done`, `needs-action`). It only reads. Procedures:
+[agent-babysitting.md](agent-babysitting.md).
 
 ## Orchestrator
 
@@ -114,12 +156,12 @@ middle segment of the handover test below.
   unused Colab link blocks Colab for 6 h. A provider that errors or
   never takes the lease is blocked until `--reset <provider>`.
 - It notifies on every change: holder, provider states, starts, blocks,
-  done. Notifiers: the JSON log line and a macOS notification
+  done, and a lost lease (see Lease timing above). Notifiers: the JSON log line and a macOS notification
   (osascript; `--quiet` turns it off). A phone push service comes later
   as one more `Notifier` adapter.
 
 Flags: `--dry-run` (decide and notify, start nothing), `--once`,
-`--interval S`, `--reset P`, `--install` (launchd job
+`--interval S`, `--reset P`, `--lost-cooldown S`, `--install` (launchd job
 `tech.gammeldansk.orchestrator.<run>`, logs in `runs/orchestrator/`).
 State: `runs/orchestrator/<run>.json`.
 
