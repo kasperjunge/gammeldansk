@@ -19,3 +19,5 @@ Runbooks:
   retention, the board and the tokenizer.
 - [providers.md](docs/runbooks/providers.md): Kaggle, Colab, adding a
   provider, the orchestrator and the handover test.
+- [corpus](docs/corpus/README.md): the corpus pipeline (`gd corpus`),
+  its sources, filters, dedup and the next dataset revision.

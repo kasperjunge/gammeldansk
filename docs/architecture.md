@@ -114,6 +114,8 @@ fetch sources → raw corpus → filters → dedup → publish dataset revision 
 Each step reads and writes HF-backed artifacts with a manifest. The
 training side only depends on the published dataset revision. One-off
 studies don't go in the package. Their conclusions go in `docs/`.
+Details, commands and the reproduction check:
+[corpus/README.md](corpus/README.md).
 
 ## Layout
 
