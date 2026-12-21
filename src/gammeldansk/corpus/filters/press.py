@@ -52,6 +52,8 @@ sig men eller have efter skal havde ere da nu vi ham hende os du dog hvis hun di
 maa kun mere over deres denne dem samme naar sin hans hvad kan være et
 """.split())
 PUNCT = """.,!?;:«»„“”’-()[]*"'"""
+# The shortest release row (`stage.enrich`), used when the criteria are off.
+MIN_WORDS = 20
 KB_CSV_HEADER = ["recordID", "sort_year_asc", "editionId", "newspaper_page",
                  "fulltext_org"]
 
@@ -132,7 +134,12 @@ def reject(words: list[str], known) -> str | None:
 def select_row(source: str, year: int, number: int, record: str, day: str,
                issue: str, page: str, text: str, known, stats: Counter,
                line_label: str = "CSV line") -> Iterator[dict]:
-    """Passages from one KB segment. `text` uses \\n for line breaks."""
+    """Passages from one KB segment. `text` uses \\n for line breaks.
+
+    With `known=None` the press criteria are off (the v0.15 rule): every
+    dated, unreserved segment of at least `MIN_WORDS` words is cut into
+    passages and kept, grouped or not.
+    """
     words = text.replace(r"\n", " ").split()
     size = len(words)
     stats["raw_words"] += size
@@ -142,13 +149,13 @@ def select_row(source: str, year: int, number: int, record: str, day: str,
         stats["bad_date_words"] += size
     elif reserved(issue):
         stats["reserved_words"] += size
-    elif not match or not page.isdecimal():
+    elif known is not None and (not match or not page.isdecimal()):
         stats["ungrouped_words"] += size
-    elif size < 50:
+    elif size < (50 if known is not None else MIN_WORDS):
         stats["short_words"] += size
     else:
         for start, section in passages(words):
-            reason = reject(section, known)
+            reason = reject(section, known) if known is not None else None
             stats[(reason or "candidate") + "_words"] += len(section)
             if reason:
                 continue
@@ -159,7 +166,7 @@ def select_row(source: str, year: int, number: int, record: str, day: str,
                 "text": " ".join(section),
                 "locator": (f"{year} {line_label} {number}, {record}, page {page}, "
                             f"fulltext_org words {start + 1}-{start + len(section)}, "
-                            f"{PAGE}{match[1]}"),
+                            f"{PAGE}{match[1] if match else ''}"),
             }
 
 

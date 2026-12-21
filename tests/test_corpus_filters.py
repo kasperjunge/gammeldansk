@@ -190,5 +190,18 @@ def test_overlap_eno_issues_and_older_skip(tmp_path):
     assert skip(doc("viborgstiftstidende 1810-06-07 001")) is None
     assert skip(doc("dagen1803 1837-07-13 001")) == "sampled"
     assert skip(doc("forposten1827 1830-01-01 001")) == "supplement"
-    assert skip(doc("stcroixavisdvi 1830-01-01 001")) == "separate_title"
+    assert skip(doc("stcroixavisdvi 1830-01-01 001")) is None
     assert skip(doc("dagen1803 1830-01-01 001")) is None
+
+
+def test_select_kblabs_without_criteria_keeps_noisy_text():
+    issue = issue_not_reserved()
+    noisy = " ".join(f"x{i}Q" for i in range(30))
+    doc = {"recordID": "doms_newspaperCollection:uuid:x-_nogroup_",
+           "timestamp": f"{issue.split()[1]}T00:00:00Z", "editionId": issue,
+           "newspaper_page": "", "fulltext_org": noisy}
+    stats = Counter()
+    rows = list(press.select_kblabs([(1, doc), (2, dict(doc, fulltext_org="a b"))],
+                                    1850, None, stats, "early"))
+    assert [r["text"] for r in rows] == [noisy]
+    assert stats["short_words"] == 2

@@ -22,7 +22,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import manifest as mf
-from .dedup.grams import Decision, Deduper
+from .dedup.grams import Decision, Deduper, has_grams
 from .filters import language, press, stage
 
 KB_RIGHTS = ("Det Kgl. Bibliotek | Public Domain Mark 1.0 | "
@@ -37,13 +37,13 @@ BATCH = 8192
 
 
 def _write_stage(rows: Iterator[dict], out: Path, step: str, params: dict,
-                 inputs: dict, stats: Counter) -> dict:
+                 inputs: dict, stats: Counter, screen: bool = True) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     flags = []
 
     def screened():
         for row in rows:
-            reason = language.reason(row["text"])
+            reason = language.reason(row["text"]) if screen else None
             if reason:
                 flags.append({"id": row["id"], "reason": reason})
                 stats["screen_" + reason] += 1
@@ -72,17 +72,19 @@ def stage_kb_csv(csv_path: Path, adl_zip: Path, year: int, out: Path,
 
 def stage_kblabs(months, adl_zip: Path, out: Path, source: str,
                  url: str = "https://labs.statsbiblioteket.dk/labsapi/",
-                 skip=None, params: dict | None = None) -> dict:
+                 skip=None, params: dict | None = None,
+                 criteria: bool = True) -> dict:
     """The same criteria over KB Labs month files (`<year>-<mm>.jsonl.zst`).
 
     `months` may be a lazy iterable, so a caller can fetch and delete one
     year at a time. IDs are `<source>:<year>:<mm><record number, 6
     digits>:<word>`, stable for a pinned export. `skip` is passed to
-    `press.select_kblabs`.
+    `press.select_kblabs`. With `criteria=False` neither the press
+    criteria nor the language screen is applied (the v0.15 rule).
     """
     from .sources import kblabs
 
-    known = press.lexicon(adl_zip)
+    known = press.lexicon(adl_zip) if criteria else None
     stats: Counter = Counter()
     inputs = {adl_zip.name: mf.describe(adl_zip)}
 
@@ -93,11 +95,18 @@ def stage_kblabs(months, adl_zip: Path, out: Path, source: str,
             sha = inputs[path.name]["sha256"]
             numbered = ((month * 1_000_000 + n, d) for n, d in kblabs.read_month(path))
             for r in press.select_kblabs(numbered, year, known, stats, source, skip):
+                # Without the criteria, a passage can lack a 5-gram. The
+                # near-copy rule cannot check it, so it stays out.
+                if known is None and not has_grams(r["text"]):
+                    stats["no_grams_passages"] += 1
+                    stats["no_grams_words"] += r["text"].count(" ") + 1
+                    continue
                 yield stage.enrich(r, source, "newspaper", KB_RIGHTS,
                                    f"kblabs/{source}", url, sha)
 
-    params = {"source": source, **(params or {})}
-    return _write_stage(rows(), out, "stage-kblabs", params, inputs, stats)
+    params = {"source": source, "criteria": criteria, **(params or {})}
+    return _write_stage(rows(), out, "stage-kblabs", params, inputs, stats,
+                        screen=criteria)
 
 
 def store_months(store, prefix: str, years: list[int], work: Path):

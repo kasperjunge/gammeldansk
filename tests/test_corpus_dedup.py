@@ -93,3 +93,11 @@ def test_native_tools_agree_with_python(tmp_path):
     assert [g.previous for g in got] == [w.previous for w in want]
     assert got == want
     assert sum(1 for g in got if g.previous) > 30
+
+
+def test_has_grams_matches_extract():
+    from gammeldansk.corpus.dedup import grams
+
+    for text in ["a b c d e", "a b c d", "— . , ; : ! ? 1 2 3", "1 2 3 4 5 6",
+                 "Æble Øl år × ÷ x"]:
+        assert grams.has_grams(text) == bool(grams.extract(text)[0])

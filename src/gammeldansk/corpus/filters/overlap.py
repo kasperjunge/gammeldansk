@@ -15,12 +15,12 @@ ENO is kept. ENO has no KB IDs: an issue is matched by title and date.
 - ENO rows with only a year and month match KB issues by month. An ENO
   code without any parseable month excludes its KB titles whole.
 
-The guards from v0.9 (`releases/v0.9/code/v09_older.py`) stay:
+Two guards from v0.9 (`releases/v0.9/code/v09_older.py`) stay. The third,
+leaving out the Danish West Indies titles until a language check, went
+with the filters (docs/corpus/minimal-filtering.md).
 
 - `SUPPLEMENTS`: Forposten is a supplement to Kiøbenhavnsposten under
   another code, which would get round the reservation by issue.
-- `SEPARATE`: the two Danish West Indies titles need their own language
-  check.
 - `SAMPLED`: every early date in the v0.4 byte samples of the mixed
   1884/1885 files.
 """
@@ -57,7 +57,6 @@ PAIRS = {
 }
 MONTHLY = {"danske_mercurius", "extraordinaire_maanedlige_relationer"}
 SUPPLEMENTS = {"forposten1827"}
-SEPARATE = {"stcroixavisdvi", "sanctthomaetidendedvi"}
 SAMPLED = {"1686-12-01", "1763-08-22", "1767-01-02", "1837-07-13", "1837-07-15",
            "1837-07-17", "1837-07-18", "1837-07-20"}
 ENO_HEADER = ["text", "date", "id", "pwa", "newspaper"]
@@ -141,8 +140,6 @@ def older_skip(issues: dict) -> Callable[[dict], str | None]:
         day = parts[1] if len(parts) > 1 else ""
         if title in SUPPLEMENTS:
             return "supplement"
-        if title in SEPARATE:
-            return "separate_title"
         if day in SAMPLED:
             return "sampled"
         if (title in whole or (title, day) in days or (title, day[:7]) in months):

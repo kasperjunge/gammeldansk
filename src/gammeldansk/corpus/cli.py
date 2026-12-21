@@ -164,7 +164,8 @@ def _cmd_filter(args) -> int:
                 months = sorted(Path(args.dir).glob("*/*.jsonl.zst"))
             with store.materialized([adl], work):
                 m = release.stage_kblabs(months, work / adl, Path(args.out),
-                                         args.source, skip=skip, params=params)
+                                         args.source, skip=skip, params=params,
+                                         criteria=not args.unfiltered)
     print(json.dumps(m["stats"]["selected"]))
     return 0
 
@@ -260,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
     fl.add_argument("--from-store", help="kblabs: catalog prefix of the months, "
                     "fetched one year at a time, e.g. sources/kblabs-press-1850-1877")
     fl.add_argument("--years", help="kblabs --from-store: first-last")
+    fl.add_argument("--unfiltered", action="store_true",
+                    help="kblabs: no press criteria and no language screen (v0.15)")
     fl.add_argument("--older", help="kblabs: ENO issues JSON (gd corpus eno); "
                     "leaves out issues ENO has and the v0.9 guards")
     fl.add_argument("--source", required=True, help="ID prefix, e.g. early")

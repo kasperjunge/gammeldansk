@@ -57,6 +57,12 @@ def extract(text: str) -> tuple[list[int], int]:
     return sorted(grams), letters
 
 
+def has_grams(text: str) -> bool:
+    """At least one 5-gram, so the near-copy rule can check the text."""
+    found = TOKEN.finditer(text.casefold())
+    return sum(1 for _ in zip(range(5), found, strict=False)) == 5
+
+
 def qualifies(n: int, m: int, common: int, rule: str = "v011") -> bool:
     jaccard = 5 * common >= 4 * (n + m - common)
     if rule == "v06":
