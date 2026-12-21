@@ -3,11 +3,11 @@
     gd corpus store list|fetch|verify PREFIX ...    the pinned bucket catalog
     gd corpus store add DIR PREFIX GROUP            upload and chain a catalog
     gd corpus fetch list|get PATH ...               originals from their publishers
-    gd corpus kblabs plan|fetch|verify --years A-B  the KB Labs newspaper export
+    gd corpus kblabs plan|fetch|verify --dir D      the KB Labs newspaper export
     gd corpus raw build|verify                      the raw corpus (no filtering)
-    gd corpus rebuild --years A-B                   KB Labs months to Parquet
-    gd corpus filter press ...                      the v0.6 press criteria
-    gd corpus dedup ...                             the 5-gram near-copy rule
+    gd corpus rebuild --dir D --years A-B --out O   KB Labs months to Parquet
+    gd corpus filter kb-csv|kblabs --source S ...   press criteria, language screen
+    gd corpus dedup --stage DIR ... --out DIR       near-copy rule, release folder
     gd corpus publish DIR --path-in-repo P          a new dataset revision
     gd corpus reproduce                             check the port on a sample
 
@@ -74,6 +74,123 @@ def _cmd_raw(args) -> int:
     return 0
 
 
+def _cmd_fetch(args) -> int:
+    from .sources import registry
+
+    if args.action == "list":
+        for name, e in sorted(registry.load().items()):
+            print(e["kind"], e["size"], name)
+        return 0
+    for name in args.paths:
+        info = registry.fetch(name, Path(args.root) / name)
+        print(info["kind"], info["bytes"], info["sha256"], name)
+    return 0
+
+
+def _cmd_kblabs(args) -> int:
+    from .sources import kblabs
+
+    root, client = Path(args.dir), kblabs.Client()
+    if args.action == "plan":
+        rows = kblabs.plan(client, _years(args.years), root)
+        print(f"{sum(r['hits'] for r in rows)} records in "
+              f"{sum(1 for r in rows if r['hits'])} months")
+    elif args.action == "fetch":
+        months = [(int(m[:4]), int(m[5:7])) for m in args.months] or None
+        print(f"Fetched {kblabs.fetch(client, root, months)} months")
+    else:
+        rows = kblabs.verify(root)
+        print(json.dumps({"years": len(rows),
+                          "records": sum(r["records"] for r in rows)}))
+    return 0
+
+
+def _cmd_rebuild(args) -> int:
+    from collections import Counter
+
+    from .build import kbrebuild as kr
+    from .manifest import make, write
+
+    src, out = Path(args.dir), Path(args.out)
+    stats: Counter = Counter()
+    store = _store() if args.kbv1 else None
+    written = []
+    for year in _years(args.years):
+        with _work(args) as work:
+            links = None
+            if store is not None:
+                name = f"raw/kb-v1/newspapers-{year}.csv.zst"
+                with store.materialized([name], Path(work)):
+                    links = kr.kbv1_links(Path(work) / name)
+            for month in range(1, 13):
+                if kr.kblabs.target(src, year, month).exists():
+                    dest = kr.build_month(src, year, month, out, links, stats)
+                    written.append(dest.relative_to(out).as_posix())
+                    print(dest.name, flush=True)
+    write(out, make("kbrebuild", {"years": args.years, "kbv1": args.kbv1},
+                    {}, out, written, dict(stats)))
+    print(json.dumps(dict(stats)))
+    return 0
+
+
+def _cmd_filter(args) -> int:
+    from . import release
+
+    store = _store()
+    adl = "raw/kb-v1/adl.zip"
+    with _work(args) as work:
+        work = Path(work)
+        if args.kind == "kb-csv":
+            name = f"raw/kb-v1/newspapers-{args.year}.csv.zst"
+            entry = store.list([name])[name]
+            with store.materialized([name, adl], work):
+                m = release.stage_kb_csv(work / name, work / adl, args.year,
+                                         Path(args.out), args.source,
+                                         raw_sha256=entry["sha256"])
+        else:
+            months = sorted(Path(args.dir).glob("*/*.jsonl.zst"))
+            with store.materialized([adl], work):
+                m = release.stage_kblabs(months, work / adl, Path(args.out),
+                                         args.source)
+    print(json.dumps(m["stats"]["selected"]))
+    return 0
+
+
+def _cmd_dedup(args) -> int:
+    from . import release
+
+    with _work(args) as work:
+        m = release.build([Path(r) for r in args.reference],
+                          [Path(s) for s in args.stage], Path(args.out),
+                          args.rule, args.engine, Path(work))
+    print(json.dumps(m["stats"]))
+    return 0
+
+
+def _cmd_publish(args) -> int:
+    from huggingface_hub import HfApi
+
+    from . import publish
+    from .store import load_pins
+
+    pins = load_pins()
+    rev = publish.publish(HfApi(), pins["dataset"], Path(args.folder),
+                          args.path_in_repo, args.message,
+                          args.parent or pins["revision"])
+    print(rev)
+    return 0
+
+
+def _cmd_reproduce(args) -> int:
+    from . import reproduce
+
+    with _work(args) as work:
+        report = reproduce.run(_store(), Path(work))
+    ok = reproduce.passed(report)
+    print(json.dumps({"passed": ok, **report}, indent=1))
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gd corpus", description=__doc__,
                                      formatter_class=argparse.RawTextHelpFormatter)
@@ -91,8 +208,55 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", required=True)
     r.add_argument("--work", help="scratch folder (default: system temp)")
 
+    f = sub.add_parser("fetch", help="originals from their publishers (fallback)")
+    f.add_argument("action", choices=["list", "get"])
+    f.add_argument("paths", nargs="*")
+    f.add_argument("--root", default="data")
+
+    k = sub.add_parser("kblabs", help="the KB Labs newspaper export")
+    k.add_argument("action", choices=["plan", "fetch", "verify"])
+    k.add_argument("--dir", required=True, help="e.g. data/sources/kblabs-press-X-Y")
+    k.add_argument("--years", help="plan: first-last")
+    k.add_argument("months", nargs="*", help="fetch: YYYY-MM (default all planned)")
+
+    rb = sub.add_parser("rebuild", help="KB Labs months to the Parquet layer")
+    rb.add_argument("--dir", required=True, help="fetched KB Labs months")
+    rb.add_argument("--years", required=True)
+    rb.add_argument("--out", required=True)
+    rb.add_argument("--kbv1", action="store_true", help="link to kb-v1 rows")
+    rb.add_argument("--work")
+
+    fl = sub.add_parser("filter", help="press criteria and language screen")
+    fl.add_argument("kind", choices=["kb-csv", "kblabs"])
+    fl.add_argument("--year", type=int, help="kb-csv: the kb-v1 year file")
+    fl.add_argument("--dir", help="kblabs: fetched months")
+    fl.add_argument("--source", required=True, help="ID prefix, e.g. early")
+    fl.add_argument("--out", required=True)
+    fl.add_argument("--work")
+
+    dd = sub.add_parser("dedup", help="near-copy rule; writes a release folder")
+    dd.add_argument("--reference", nargs="*", default=[],
+                    help="published shards, in release order")
+    dd.add_argument("--stage", nargs="+", required=True)
+    dd.add_argument("--out", required=True)
+    dd.add_argument("--rule", choices=["v011", "v06"], default="v011")
+    dd.add_argument("--engine", choices=["native", "python"], default="native")
+    dd.add_argument("--work")
+
+    pb = sub.add_parser("publish", help="commit a release folder to the dataset")
+    pb.add_argument("folder")
+    pb.add_argument("--path-in-repo", required=True, help="e.g. releases/v0.15")
+    pb.add_argument("--message", required=True)
+    pb.add_argument("--parent", help="default: the pinned revision")
+
+    rp = sub.add_parser("reproduce", help="check the port on a sample")
+    rp.add_argument("--work")
+
     args = parser.parse_args(argv)
-    handler = {"store": _cmd_store, "raw": _cmd_raw}[args.step]
+    handler = {"store": _cmd_store, "raw": _cmd_raw, "fetch": _cmd_fetch,
+               "kblabs": _cmd_kblabs, "rebuild": _cmd_rebuild,
+               "filter": _cmd_filter, "dedup": _cmd_dedup,
+               "publish": _cmd_publish, "reproduce": _cmd_reproduce}[args.step]
     return handler(args)
 
 
