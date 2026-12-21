@@ -4,9 +4,12 @@ import ast
 from pathlib import Path
 
 PKG = Path(__file__).parents[1] / "src" / "gammeldansk"
-ADAPTERS = ("backends.mlx", "backends.torch", "runs.local", "runs.hf_hub",
-            "compute.mac", "data.hf_parquet", "monitor.tensorboard",
-            "monitor.mac_health")
+ADAPTERS = (
+    "backends.mlx", "backends.torch", "backends.registry",
+    "runs.local", "runs.hf_hub", "runs.registry",
+    "compute.mac", "data.hf_parquet",
+    "monitor.tensorboard", "monitor.mac_health",
+)
 
 
 def imports(path: Path) -> set[str]:
