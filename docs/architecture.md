@@ -27,7 +27,7 @@ training loop never imports an adapter.
 | `Backend` | Build the model from a `ModelSpec`, run train and eval steps, convert state to and from the portable checkpoint | `mlx` (Apple Silicon), `torch` (CUDA; MPS and CPU for tests) |
 | `TextSource` | Stream documents from a pinned dataset revision, from a cursor | `hf_parquet` |
 | `RunStore` | Read and write run state: checkpoints, lease, metrics, samples, ledger | `hf_hub` (with a small local cache), `local` (tests and experiments) |
-| `Provider` | Start, stop and inspect a worker somewhere, and report remaining quota | `mac` (launchd), `kaggle` (Kaggle API), `colab` (one-click notebook), future services |
+| `Provider` | Start, stop and inspect a worker somewhere, and report remaining quota | `mac` (launchd), `kaggle` (Kaggle API), `colab` (gist notebook, started by an agent), future services |
 | `Board` | Show metrics and samples | `tensorboard` (on the Mac, synced from the RunStore) |
 | `Notifier` | Tell Kasper when something happens | log line, macOS notification; phone push to be chosen |
 | `Objective` | Transform a training batch (inputs, targets, optional loss mask) in NumPy from a checkpointed PCG64 stream; validation never sees it | `next_token`, `input_noise`, `span_corruption` (see [findings/objectives.md](findings/objectives.md)) |
@@ -84,9 +84,21 @@ gd orchestrate
        has no live lease; notify on every change
 ```
 
-Colab can't be started by API. When Colab is next in line, the
-orchestrator sends a notification with a link to the notebook. Kasper
-clicks once. Details: [runbooks/providers.md](runbooks/providers.md).
+- A provider is unusable when it is blocked, holds the lease, is out of
+  quota or already running, or (Mac) another process holds the GPU lock.
+  The reason goes into `why_not`.
+- Colab has no start API, so an agent with a browser starts it:
+  - `gd colab --run <run>` (or the orchestrator) uploads the code,
+    points the control file `next.json` in `Juunge/gd-control` at the
+    run, republishes the notebook gist if it differs, and prints the
+    gist link.
+  - The agent opens the link, picks a GPU and clicks Run all. The
+    notebook reads the run from `next.json`, so nothing is typed.
+- The agent polls `gd status --run <run> --json` and acts on its
+  verdict (`healthy`, `starting`, `stalled`, `lost`, `needs-action`,
+  `done`). Steps:
+  [runbooks/agent-babysitting.md](runbooks/agent-babysitting.md).
+  Provider details: [runbooks/providers.md](runbooks/providers.md).
 
 ## Monitoring
 
