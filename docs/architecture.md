@@ -10,8 +10,9 @@ training loop never imports an adapter.
 - **A run is a config file.** One command starts or resumes it,
   wherever it runs.
 - **Hugging Face holds the truth.** A run's state lives in a private
-  HF repo: checkpoint, data cursor, lease, metrics and ledger. No
-  machine owns a run. Any provider can pick it up.
+  HF repo, one per run (`Juunge/gd-run-<name>`): checkpoint, data
+  cursor, lease, metrics and ledger. No machine owns a run. Any provider
+  can pick it up. Details: [runbooks/run-state.md](runbooks/run-state.md).
 - **Same run on every provider.** The global batch, schedule, data
   order and random streams don't depend on the hardware. Each backend
   tunes micro-batch, precision and kernels for its hardware, using
@@ -28,7 +29,7 @@ training loop never imports an adapter.
 | `RunStore` | Read and write run state: checkpoints, lease, metrics, samples, ledger | `hf_hub` (with a small local cache), `local` (tests and experiments) |
 | `Provider` | Start, stop and inspect a worker somewhere, and report remaining quota | `mac` (launchd), `kaggle` (Kaggle API), `colab` (one-click notebook), future services |
 | `Board` | Show metrics and samples | `tensorboard` (on the Mac, synced from the RunStore) |
-| `Notifier` | Tell Kasper when something happens | push (to be chosen) |
+| `Notifier` | Tell Kasper when something happens | log line, macOS notification; phone push to be chosen |
 
 ## Core (pure Python and NumPy, no adapters)
 
@@ -48,7 +49,9 @@ training loop never imports an adapter.
 - **Lease:** a small file in the RunStore naming the holder,
   refreshed by heartbeat. A worker may train only while it holds an
   unexpired lease. Writes go through compare-and-swap on the HF
-  revision, so two workers can't both win.
+  revision, so two workers can't both win. A challenger can ask the
+  holder to hand over (`yield_to`); the holder saves and releases at its
+  next heartbeat.
 - **Ledger:** one record per experiment or run segment, with
   hypothesis, config, provider, steps, result.
 
@@ -81,14 +84,15 @@ gd orchestrate
 
 Colab can't be started by API. When Colab is next in line, the
 orchestrator sends a notification with a link to the notebook. Kasper
-clicks once.
+clicks once. Details: [runbooks/providers.md](runbooks/providers.md).
 
 ## Monitoring
 
 - Workers write metrics and samples to the RunStore, wherever they
   run.
 - The Mac syncs them into one TensorBoard run per training run, so
-  the line continues across providers.
+  the line continues across providers (`gd board serve`, a launchd job
+  behind Tailscale).
 - **The board shows:**
   - validation loss, overall and by genre, as one chart;
   - training loss;
@@ -125,7 +129,7 @@ src/gammeldansk/
   compute/    Provider port, mac/, kaggle/, colab/, orchestrator
   monitor/    Board, health guard, Notifier
   corpus/     sources, build, filters, dedup, publish
-  cli.py      gd train | worker | orchestrate | experiment | eval | board
+  cli.py      gd worker | experiment | board | mac | kaggle | colab | orchestrate
 configs/      runs and experiments
 notebooks/    the Colab worker notebook
 docs/         requirements, architecture, findings, runbooks

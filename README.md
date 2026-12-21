@@ -12,5 +12,10 @@ uv run pytest
 uv run gd worker --run configs/tiny-local.toml
 ```
 
-See [docs/runbooks/local-run.md](docs/runbooks/local-run.md) for local
-runs, launchd, the board and the end-to-end check.
+Runbooks:
+- [local-run.md](docs/runbooks/local-run.md): local runs, launchd and the
+  end-to-end check.
+- [run-state.md](docs/runbooks/run-state.md): run state on HF, the lease,
+  retention, the board and the tokenizer.
+- [providers.md](docs/runbooks/providers.md): Kaggle, Colab, adding a
+  provider, the orchestrator and the handover test.

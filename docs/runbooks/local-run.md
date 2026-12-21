@@ -20,8 +20,10 @@ dataset and tokenizer revisions are pinned in the run config.
 - `uv run gd experiment --run configs/<x>.toml --steps N`: short run with
   no checkpoints. Writes to `runs/experiments/<name>-<time>/` and appends
   to `runs/ledger.jsonl`.
-- `uv run gd board`: prints the TensorBoard logdir. Then
-  `uv run tensorboard --logdir <that dir>`.
+- Board: local-store runs write TensorBoard events to
+  `runs/<name>/board/`; view them with `uv run tensorboard --logdir runs`.
+  Hub runs reach the shared board through `gd board sync`, see
+  [run-state.md](run-state.md).
 - `uv run gd mac plist|start|stop|status --run configs/<x>.toml`: run the
   worker under launchd.
 - `uv run gd export --run configs/<x>.toml --out <dir>`: write the best
