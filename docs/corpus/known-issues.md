@@ -21,8 +21,10 @@
 ## In the sources
 
 - **KB "restricted" articles** are missing from the public KB Labs
-  export. For 1850-1877 every kb-v1 row has a KB Labs record, so nothing
-  is lost there. For pre-1850 this is not yet checked.
+  export. Nothing is lost to them: every kb-v1 row for 1850-1877 has a
+  KB Labs record, and so do all 3,870,210 rows of the pre-1850 archive
+  (`older09/kb-pre1850.zip`), matched by recordID against the 4,283,990
+  records of `sources/kblabs-press-1666-1849/` (checked 22 December 2026).
 - **534 unexplained relations.** For 1850-1877, 534 kb-v1 rows are
   neither the full KB Labs text nor its first block, even after
   stripping whitespace or taking several leading blocks.
