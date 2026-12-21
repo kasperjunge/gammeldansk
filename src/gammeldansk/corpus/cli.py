@@ -17,6 +17,7 @@ Scratch goes to --work (default: a temporary folder) and is deleted.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -49,6 +50,30 @@ def _cmd_store(args) -> int:
     return 0
 
 
+def _work(args):
+    import tempfile
+
+    if args.work:
+        Path(args.work).mkdir(parents=True, exist_ok=True)
+        return tempfile.TemporaryDirectory(dir=args.work, prefix="gd-corpus-")
+    return tempfile.TemporaryDirectory(prefix="gd-corpus-")
+
+
+def _cmd_raw(args) -> int:
+    from .build import raw
+
+    out = Path(args.out)
+    if args.action == "verify":
+        print(f"Verified {raw.verify(out)} parts")
+        return 0
+    store = _store()
+    names = sorted(store.list(args.sources or ["raw"]))
+    with _work(args) as work:
+        m = raw.build_from_store(store, names, out, Path(work))
+    print(json.dumps(m["totals"]))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gd corpus", description=__doc__,
                                      formatter_class=argparse.RawTextHelpFormatter)
@@ -60,8 +85,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--root", default="data", help="fetch: where to put files")
     s.add_argument("--count", nargs=2, metavar=("SUFFIX", "N"))
 
+    r = sub.add_parser("raw", help="the raw corpus, one original at a time")
+    r.add_argument("action", choices=["build", "verify"])
+    r.add_argument("sources", nargs="*", help="catalog paths under raw/ (default all)")
+    r.add_argument("--out", required=True)
+    r.add_argument("--work", help="scratch folder (default: system temp)")
+
     args = parser.parse_args(argv)
-    handler = {"store": _cmd_store}[args.step]
+    handler = {"store": _cmd_store, "raw": _cmd_raw}[args.step]
     return handler(args)
 
 
