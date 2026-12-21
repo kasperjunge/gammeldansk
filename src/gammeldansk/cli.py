@@ -9,6 +9,7 @@
     gd colab --run <x>                     publish code, print the notebook link
     gd orchestrate --run <x>               keep the run on the best provider
     gd export --run <x> --out <dir>        export the best checkpoint to HF
+    gd corpus <step> ...                   the corpus pipeline (gd corpus -h)
 """
 
 from __future__ import annotations
@@ -304,6 +305,11 @@ def _export(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["corpus"]:
+        from .corpus.cli import main as corpus_main
+
+        return corpus_main(argv[1:])
     parser = argparse.ArgumentParser(prog="gd", description=__doc__,
                                      formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--runs-dir", default=str(REPO / "runs"))
