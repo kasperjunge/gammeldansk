@@ -190,7 +190,8 @@ def _cmd_dedup(args) -> int:
     with _work(args) as work:
         m = release.build([Path(r) for r in args.reference],
                           [Path(s) for s in args.stage], Path(args.out),
-                          args.rule, args.engine, Path(work))
+                          args.rule, args.engine, Path(work),
+                          delete_stages=args.delete_stages)
     print(json.dumps(m["stats"]))
     return 0
 
@@ -280,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
     dd.add_argument("--out", required=True)
     dd.add_argument("--rule", choices=["v011", "v06"], default="v011")
     dd.add_argument("--engine", choices=["native", "python"], default="native")
+    dd.add_argument("--delete-stages", action="store_true",
+                    help="delete each stage's Parquet files once written")
     dd.add_argument("--work")
 
     pb = sub.add_parser("publish", help="commit a release folder to the dataset")

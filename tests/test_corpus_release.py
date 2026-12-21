@@ -80,6 +80,18 @@ def test_stages_in_chunks_match_one_python_pass(tmp_path):
     m = release.build([ref], stages, tmp_path / "out", engine="native",
                       work=tmp_path / "w2")
     assert m["outputs"]["kbl.parquet"]["rows"] == 18 and m["stats"]["exact"] == 7
+    copies = []
+    for d in stages:
+        c = tmp_path / f"copy-{d.name}"
+        shutil.copytree(d, c)
+        copies.append(c)
+    m2 = release.build([ref], copies, tmp_path / "out2", engine="native",
+                       work=tmp_path / "w3", delete_stages=True)
+    assert not any((c / "rows.parquet").exists() for c in copies)
+    for name in ("kbl.parquet", "removed.parquet"):
+        assert (pq.read_table(tmp_path / "out" / name)
+                == pq.read_table(tmp_path / "out2" / name))
+    assert m2["stats"] == m["stats"]
 
 
 def test_store_months_fetches_one_year_at_a_time(tmp_path):

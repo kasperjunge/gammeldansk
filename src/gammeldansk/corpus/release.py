@@ -129,17 +129,22 @@ def _texts(path) -> Iterator[tuple[str, str, int, int]]:
         yield from zip(*(c.to_pylist() for c in batch.columns), strict=True)
 
 
-def decide(references: list, stages: list[Path], rule: str = "v011",
-           engine: str = "python", work: Path | None = None) -> list[Decision]:
-    """Decisions for every stage row, in order. Row numbers count the
-    reference rows first, then the stage rows, from 1."""
+def _stage_decisions(references: list, stages: list[Path], rule: str = "v011",
+                     engine: str = "python", work: Path | None = None):
+    """Yield (stage, decisions) one stage at a time. `previous` is a global
+    row number: the reference rows first, then the stage rows, from 1.
+
+    A stage's rows are read before its decisions are yielded, so the
+    caller may delete them afterwards.
+    """
     if engine == "python":
         d = Deduper(rule)
         for ref in references:
             for _, text, _, _ in _texts(ref):
                 d.add(text, "A")
-        return [d.add(text) for s in stages for _, text, _, _ in _texts(
-            s / "rows.parquet")]
+        for s in stages:
+            yield s, [d.add(text) for _, text, _, _ in _texts(s / "rows.parquet")]
+        return
     if rule != "v011":
         raise ValueError("The native tools implement the v0.11 rule only")
     from .dedup import native
@@ -156,31 +161,47 @@ def decide(references: list, stages: list[Path], rule: str = "v011",
         indexes.append(index)
         numbers.extend(range(total + 1, total + n + 1))
         total += n
-    out: list[Decision] = []
     for k, s in enumerate(stages):
         texts = [t for _, t, _, _ in _texts(s / "rows.parquet")]
         got = native.query(tools, indexes, ((t, False) for t in texts),
                            work / f"decisions-{k}.bin")
         (work / f"decisions-{k}.bin").unlink()
+        out = []
         for d in got:
             prev = d.previous
             if prev:
                 prev = numbers[prev - 1] if prev <= len(numbers) else (
                     total + prev - len(numbers))
             out.append(Decision(prev, d.shared, d.total, d.letters))
+        # The last stage's survivors are never queried, so not indexed.
         keep = [j for j, d in enumerate(got) if not d.previous]
         index = work / f"stage-{k}.bin"
-        if keep:
+        if keep and k < len(stages) - 1:
             native.build_index(tools, (texts[j] for j in keep), index)
             indexes.append(index)
             numbers.extend(total + j + 1 for j in keep)
-        total += len(texts)
-    return out
+        del texts, got
+        total += len(out)
+        yield s, out
 
-def _ids(sources: list, wanted: set[int]) -> dict[int, tuple[str, str]]:
-    """Resolve row numbers to (ID, text SHA-256) with one pass."""
-    found, n = {}, 0
-    for path in sources:
+
+def decide(references: list, stages: list[Path], rule: str = "v011",
+           engine: str = "python", work: Path | None = None) -> list[Decision]:
+    """Decisions for every stage row, in order (see `_stage_decisions`)."""
+    return [d for _, ds in _stage_decisions(references, stages, rule, engine, work)
+            for d in ds]
+
+
+def _ids(spans: list[tuple[int, Path]], wanted: set[int]) -> dict[int, tuple[str, str]]:
+    """Resolve global row numbers to (ID, text SHA-256). `spans` lists
+    (first row number, file with id and text_sha256 columns); only files
+    holding a wanted number are read."""
+    found = {}
+    for i, (first, path) in enumerate(spans):
+        last = spans[i + 1][0] - 1 if i + 1 < len(spans) else None
+        if not any(first <= w and (last is None or w <= last) for w in wanted):
+            continue
+        n = first - 1
         f = pq.ParquetFile(path)
         for batch in f.iter_batches(BATCH, columns=["id", "text_sha256"]):
             for key, sha in zip(*(c.to_pylist() for c in batch.columns), strict=True):
@@ -191,59 +212,92 @@ def _ids(sources: list, wanted: set[int]) -> dict[int, tuple[str, str]]:
 
 
 def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
-          engine: str = "python", work: Path | None = None) -> dict:
+          engine: str = "python", work: Path | None = None,
+          delete_stages: bool = False) -> dict:
+    """Write the release folder, one stage at a time.
+
+    With `delete_stages`, each stage's Parquet files are deleted once its
+    rows are written; a small ID table in `work` keeps `matched_id`
+    resolvable for later stages.
+    """
+    import tempfile
+
     out.mkdir(parents=True, exist_ok=True)
-    decisions = decide(references, stages, rule, engine, work)
-    sources = [*references, *(s / "rows.parquet" for s in stages)]
-    matched = _ids(sources, {d.previous for d in decisions if d.previous})
-    removed, totals, outputs, i, writers = [], Counter(), [], 0, {}
-    for s in stages:
-        meta = mf.read(s)
-        flags = {r["id"]: r["reason"] for r in pq.read_table(
-            s / "screen.parquet").to_pylist()}
-        source = None
-        f = pq.ParquetFile(s / "rows.parquet")
-        for batch in f.iter_batches(BATCH):
-            keep = []
-            cols = {n: batch.column(n).to_pylist() for n in
-                    ("id", "source", "text_sha256", "year", "words")}
-            for j in range(batch.num_rows):
-                d = decisions[i]
-                i += 1
-                key = cols["id"][j]
-                source = cols["source"][j]
-                reason, other = flags.get(key), ""
-                if d.previous:
-                    other, sha = matched[d.previous]
-                    same = sha == cols["text_sha256"][j]
-                    reason = "exact" if same else "near"
-                keep.append(reason is None)
-                totals[reason or "kept"] += 1
-                if reason:
-                    removed.append({"id": key, "source": source,
-                                    "text_sha256": cols["text_sha256"][j],
-                                    "reason": reason, "matched_id": other,
-                                    "year": cols["year"][j], "words": cols["words"][j],
-                                    "shared": d.shared, "union": d.total})
-            if source not in writers:
-                name = f"{source}.parquet"
-                writers[source] = pq.ParquetWriter(out / name, stage.SCHEMA,
-                                                   **stage.OPTIONS)
-                outputs.append(name)
-            writers[source].write_table(
-                pa.Table.from_batches([batch]).filter(pa.array(keep)))
-        totals[f"stage:{meta['step']}"] += 1
-    for w in writers.values():
-        w.close()
-    if i != len(decisions):
-        raise ValueError("Decision stream and stages differ in length")
-    pq.write_table(pa.Table.from_pylist(removed, schema=REMOVED),
-                   out / "removed.parquet")
-    outputs.append("removed.parquet")
+    totals, outputs, writers = Counter(), [], {}
     inputs = {str(s): mf.read(s)["outputs"] for s in stages}
     inputs["references"] = [str(r) for r in references]
+    spans, n = [], 0
+    for ref in references:
+        spans.append((n + 1, Path(ref)))
+        n += pq.ParquetFile(ref).metadata.num_rows
+    removed = pq.ParquetWriter(out / "removed.parquet", REMOVED)
+    if work is not None:
+        Path(work).mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        tmp = Path(tmp)
+        for k, (s, decisions) in enumerate(
+                _stage_decisions(references, stages, rule, engine, tmp)):
+            rows_path = s / "rows.parquet"
+            meta = mf.read(s)
+            spans.append((n + 1, rows_path))
+            matched = _ids(spans, {d.previous for d in decisions if d.previous})
+            flags = {r["id"]: r["reason"] for r in pq.read_table(
+                s / "screen.parquet").to_pylist()}
+            i, gone = 0, []
+            f = pq.ParquetFile(rows_path)
+            for batch in f.iter_batches(BATCH):
+                keep = []
+                cols = {c: batch.column(c).to_pylist() for c in
+                        ("id", "source", "text_sha256", "year", "words")}
+                for j in range(batch.num_rows):
+                    d = decisions[i]
+                    i += 1
+                    key = cols["id"][j]
+                    reason, other = flags.get(key), ""
+                    if d.previous:
+                        other, sha = matched[d.previous]
+                        reason = "exact" if sha == cols["text_sha256"][j] else "near"
+                    keep.append(reason is None)
+                    totals[reason or "kept"] += 1
+                    if reason:
+                        gone.append({"id": key, "source": cols["source"][j],
+                                     "text_sha256": cols["text_sha256"][j],
+                                     "reason": reason, "matched_id": other,
+                                     "year": cols["year"][j],
+                                     "words": cols["words"][j],
+                                     "shared": d.shared, "union": d.total})
+                source = cols["source"][-1] if batch.num_rows else None
+                if source is None:
+                    continue
+                if source not in writers:
+                    name = f"{source}.parquet"
+                    writers[source] = pq.ParquetWriter(out / name, stage.SCHEMA,
+                                                       **stage.OPTIONS)
+                    outputs.append(name)
+                writers[source].write_table(
+                    pa.Table.from_batches([batch]).filter(pa.array(keep)))
+                if len(gone) >= BATCH:
+                    removed.write_table(pa.Table.from_pylist(gone, schema=REMOVED))
+                    gone.clear()
+            if gone:
+                removed.write_table(pa.Table.from_pylist(gone, schema=REMOVED))
+            if i != len(decisions):
+                raise ValueError("Decision stream and stage differ in length")
+            totals[f"stage:{meta['step']}"] += 1
+            if delete_stages:
+                ids = tmp / f"ids-{k}.parquet"
+                pq.write_table(pq.read_table(rows_path,
+                                             columns=["id", "text_sha256"]), ids)
+                spans[-1] = (n + 1, ids)
+                rows_path.unlink()
+                (s / "screen.parquet").unlink()
+            n += len(decisions)
+            print(f"{s.name} {dict(totals)}", flush=True)
+    for w in writers.values():
+        w.close()
+    removed.close()
+    outputs.append("removed.parquet")
     m = mf.make("release", {"rule": rule, "engine": engine}, inputs, out, outputs,
                 dict(totals))
     mf.write(out, m)
     return m
-
