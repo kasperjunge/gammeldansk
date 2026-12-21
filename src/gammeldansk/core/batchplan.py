@@ -127,6 +127,8 @@ class BatchPlan:
         self._restore(snapshot)
         self.buffer: np.ndarray | None = None
         self.labels: np.ndarray | None = None
+        self.row_passes: np.ndarray | None = None
+        self.last_passes = np.empty(0, np.int64)
         self.index = index
         if index:
             self._fill()
@@ -224,7 +226,7 @@ class BatchPlan:
         lane.done = True
         return False
 
-    def _next_row(self) -> tuple[np.ndarray, int]:
+    def _next_row(self) -> tuple[np.ndarray, int, int]:
         while True:
             if all(lane.done for v in self.lanes.values() for lane in v):
                 raise StopIteration("Every genre ran out of data")
@@ -241,12 +243,13 @@ class BatchPlan:
                 if lane.windows is None and not self._load_windows(genre, lane):
                     continue
                 row = lane.windows[lane.offset]
+                pass_ = lane.pos // self.groups[genre] + 1
                 lane.offset += 1
                 if lane.offset >= len(lane.windows):
                     lane.windows = None
                     lane.block += 1
                     lane.offset = 0
-                return row, gi
+                return row, gi, pass_
 
     def _start_prefetch(self) -> None:
         for g, lanes in self.lanes.items():
@@ -261,27 +264,31 @@ class BatchPlan:
         size = self.spec.shuffle_block
         rows = np.empty((size, self.spec.context + 1), np.int32)
         labels = np.empty(size, np.int64)
+        passes = np.empty(size, np.int64)
         count = 0
         try:
             for count in range(size):
-                rows[count], labels[count] = self._next_row()
+                rows[count], labels[count], passes[count] = self._next_row()
             count = size
         except StopIteration:
             if count == 0:
                 raise
-        rows, labels = rows[:count], labels[:count]
+        rows, labels, passes = rows[:count], labels[:count], passes[:count]
         index = np.arange(count)
         for gi in np.unique(labels):
             slots = np.flatnonzero(labels == gi)
             index[slots] = self.rng.permutation(slots)
         for gi in labels:
             self.seen[self.names[gi]] += 1
-        self.buffer, self.labels = rows[index], labels
+        self.buffer, self.labels, self.row_passes = rows[index], labels, passes[index]
         # Rows keep their genre slot, so labels are unchanged by the shuffle.
 
     def next_batch(self, n: int) -> tuple[np.ndarray, np.ndarray]:
-        """n rows of context + 1 tokens, and the genre index of each row."""
-        rows, genres = [], []
+        """n rows of context + 1 tokens, and the genre index of each row.
+
+        last_passes then holds each row's pass over its genre, from 1.
+        """
+        rows, genres, passes = [], [], []
         for _ in range(n):
             if self.buffer is None or self.index >= len(self.buffer):
                 self.buffer = None
@@ -289,5 +296,7 @@ class BatchPlan:
                 self._fill()
             rows.append(self.buffer[self.index])
             genres.append(self.labels[self.index])
+            passes.append(self.row_passes[self.index])
             self.index += 1
+        self.last_passes = np.asarray(passes, np.int64)
         return np.stack(rows), np.asarray(genres, np.int64)

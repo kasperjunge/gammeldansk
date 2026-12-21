@@ -13,6 +13,7 @@ from typing import Protocol
 import numpy as np
 
 from ..core.config import ModelSpec, OptimConfig
+from ..core.objectives import Batch
 from ..core.sampled_head import HeadSample
 
 
@@ -41,12 +42,14 @@ class Backend(Protocol):
 
     def init(self, seed: int) -> None: ...
 
-    def train_step(self, rows: np.ndarray, lr: float,
+    def train_step(self, rows: np.ndarray | Batch, lr: float,
                    head: HeadSample | None = None) -> StepResult:
         """One optimizer update on the full global batch of rows.
 
-        rows: int [N, context + 1]. The backend splits it into micro-batches
-        and accumulates gradients, so N is fixed by the config, not the device.
+        rows: int [N, context + 1], or a Batch from the objective port with
+        separate inputs, targets and an optional loss mask. The backend splits
+        it into micro-batches and accumulates gradients, so N is fixed by the
+        config, not the device.
         """
         ...
 
@@ -82,6 +85,17 @@ def check_rows(rows: np.ndarray, vocab: int) -> None:
         raise ValueError("Expected a nonempty batch with at least two tokens per row")
     if rows.min() < 0 or rows.max() >= vocab:
         raise ValueError("Token outside the vocabulary")
+
+
+def check_batch(b: Batch, vocab: int) -> None:
+    if b.inputs.shape != b.targets.shape or b.inputs.ndim != 2 or not b.inputs.size:
+        raise ValueError("Expected nonempty inputs and targets of the same shape")
+    for x in (b.inputs, b.targets):
+        if x.min() < 0 or x.max() >= vocab:
+            raise ValueError("Token outside the vocabulary")
+    if b.mask is not None:
+        if b.mask.shape != b.targets.shape or b.mask.min() < 0 or b.mask.sum() <= 0:
+            raise ValueError("Expected a nonnegative mask with a positive sum")
 
 
 def check_optim(o: OptimConfig) -> None:

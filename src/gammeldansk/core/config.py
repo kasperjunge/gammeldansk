@@ -125,6 +125,38 @@ class ChecksConfig:
 
 
 @dataclass(frozen=True)
+class ObjectiveSpec:
+    """One training objective: a NumPy transform of the training batch.
+
+    Validation and eval never see it. Which options apply depends on the
+    kind (see gammeldansk.objectives). The schedule picks rows:
+
+    - rows: fraction of rows the objective may touch (its weight);
+    - from_step, until_step: active for steps in [from_step, until_step),
+      until_step 0 meaning the end of the run;
+    - from_pass: only rows whose genre is on this pass or later, so 2 means
+      "once the text starts repeating".
+    """
+
+    kind: str
+    rate: float = 0.0
+    mode: str = "uniform"
+    span: float = 3.0
+    rows: float = 1.0
+    from_step: int = 0
+    until_step: int = 0
+    from_pass: int = 1
+
+    def __post_init__(self) -> None:
+        if not 0.0 <= self.rows <= 1.0 or not 0.0 <= self.rate < 1.0:
+            raise ValueError("Expected rows in [0, 1] and rate in [0, 1)")
+        if self.from_step < 0 or self.until_step < 0 or self.from_pass < 1:
+            raise ValueError("Expected from_step, until_step >= 0, from_pass >= 1")
+        if self.span < 1.0:
+            raise ValueError("Expected span >= 1")
+
+
+@dataclass(frozen=True)
 class StoreConfig:
     """Where run state lives. Not part of the recipe."""
 
@@ -163,6 +195,7 @@ class RunConfig:
     checks: ChecksConfig = field(default_factory=ChecksConfig)
     store: StoreConfig = field(default_factory=StoreConfig)
     providers: ProvidersConfig = field(default_factory=ProvidersConfig)
+    objectives: tuple[ObjectiveSpec, ...] = ()
 
     @property
     def store_repo(self) -> str:
@@ -189,6 +222,8 @@ class RunConfig:
         d["data"].pop("tokenizer_repo")
         d["data"].pop("tokenizer_revision")
         d["budget"].pop("session_seconds")
+        if not d["objectives"]:
+            d.pop("objectives")  # plain next-token runs keep their old hash
         blob = json.dumps(d, sort_keys=True).encode()
         return hashlib.sha256(blob).hexdigest()
 
@@ -222,6 +257,9 @@ def from_dict(raw: dict[str, Any]) -> RunConfig:
             top[key] = raw.pop(key)
     if "name" not in top:
         raise ValueError("A run config needs a name")
+    top["objectives"] = tuple(
+        _build(ObjectiveSpec, dict(o), "objectives")
+        for o in raw.pop("objectives", ()))
     for section, cls in _SECTIONS.items():
         values = dict(raw.pop(section, {}))
         if section == "data" and "genres" in values:

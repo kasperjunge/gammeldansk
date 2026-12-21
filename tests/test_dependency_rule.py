@@ -9,7 +9,7 @@ ADAPTERS = (
     "runs.local", "runs.hf_hub", "runs.registry",
     "compute.mac", "compute.kaggle", "compute.colab", "data.hf_parquet",
     "monitor.tensorboard", "monitor.mac_health", "monitor.board_sync",
-    "monitor.board_serve", "monitor.macos_notify",
+    "monitor.board_serve", "monitor.macos_notify", "objectives",
 )
 
 

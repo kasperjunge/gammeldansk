@@ -15,6 +15,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .objectives import Batch, targets_of
+
 
 @dataclass
 class HeadSample:
@@ -32,9 +34,9 @@ class SampledHead:
             np.random.PCG64(np.random.SeedSequence([seed, 5]))
         )
 
-    def draw(self, rows: np.ndarray) -> HeadSample | None:
+    def draw(self, rows: np.ndarray | Batch) -> HeadSample | None:
         """A sample for this step, or None if the targets fill the head."""
-        labels = rows[:, 1:]
+        labels = targets_of(rows)
         positive, inverse = np.unique(labels, return_inverse=True)
         if len(positive) >= self.width:
             return None

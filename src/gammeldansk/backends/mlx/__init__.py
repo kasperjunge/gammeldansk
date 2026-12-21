@@ -15,9 +15,17 @@ import mlx.nn as nn
 import numpy as np
 
 from ...core.config import ModelSpec, OptimConfig
+from ...core.objectives import Batch, as_batch
 from ...core.sampled_head import HeadSample
 from ...model import init_weights, parameter_shapes
-from ..port import StepResult, TrainState, check_optim, check_rows, default_micro_rows
+from ..port import (
+    StepResult,
+    TrainState,
+    check_batch,
+    check_optim,
+    check_rows,
+    default_micro_rows,
+)
 
 EMBED = "model.embed_tokens.weight"
 
@@ -65,19 +73,32 @@ def _ce(logits, targets):
     return mx.fast.cross_entropy(logits, targets)
 
 
-def token_losses(p, rows, spec, dtype):
-    h = hidden(p, rows[:, :-1], spec, dtype)
-    return _ce(h @ p[EMBED].astype(dtype).T, rows[:, 1:]).astype(mx.float32)
+def token_losses(p, inputs, targets, spec, dtype):
+    h = hidden(p, inputs, spec, dtype)
+    return _ce(h @ p[EMBED].astype(dtype).T, targets).astype(mx.float32)
 
 
-def full_loss(p, rows, spec, dtype):
-    return token_losses(p, rows, spec, dtype).mean()
+def full_loss(p, inputs, targets, spec, dtype):
+    return token_losses(p, inputs, targets, spec, dtype).mean()
 
 
-def sampled_loss(p, rows, ids, targets, bias, spec, dtype):
-    h = hidden(p, rows[:, :-1], spec, dtype)
+def sampled_losses(p, inputs, ids, targets, bias, spec, dtype):
+    h = hidden(p, inputs, spec, dtype)
     z = h @ p[EMBED][ids].astype(dtype).T + bias.astype(dtype)
-    return _ce(z, targets).astype(mx.float32).mean()
+    return _ce(z, targets).astype(mx.float32)
+
+
+def sampled_loss(p, inputs, ids, targets, bias, spec, dtype):
+    return sampled_losses(p, inputs, ids, targets, bias, spec, dtype).mean()
+
+
+def masked_full_loss(p, inputs, targets, mask, spec, dtype):
+    """Weighted sum of a micro-batch; the caller divides by the global mask sum."""
+    return (token_losses(p, inputs, targets, spec, dtype) * mask).sum()
+
+
+def masked_sampled_loss(p, inputs, ids, targets, bias, mask, spec, dtype):
+    return (sampled_losses(p, inputs, ids, targets, bias, spec, dtype) * mask).sum()
 
 
 def adamw(p, m, v, grads, lr, t, o: OptimConfig):
@@ -121,6 +142,10 @@ class MLXBackend:
             mx.value_and_grad(partial(full_loss, spec=spec, dtype=d)))
         self._sampled = mx.compile(
             mx.value_and_grad(partial(sampled_loss, spec=spec, dtype=d)))
+        self._masked_full = mx.compile(
+            mx.value_and_grad(partial(masked_full_loss, spec=spec, dtype=d)))
+        self._masked_sampled = mx.compile(
+            mx.value_and_grad(partial(masked_sampled_loss, spec=spec, dtype=d)))
         self._update = mx.compile(partial(adamw, o=optim))
         self._tokens = mx.compile(partial(token_losses, spec=spec, dtype=d))
         self._hidden = mx.compile(partial(hidden, spec=spec, dtype=d))
@@ -156,27 +181,40 @@ class MLXBackend:
 
     # Training
 
-    def train_step(self, rows: np.ndarray, lr: float,
+    def train_step(self, rows: np.ndarray | Batch, lr: float,
                    head: HeadSample | None = None) -> StepResult:
-        check_rows(rows, self.spec.vocab)
+        b = as_batch(rows)
+        check_batch(b, self.spec.vocab)
         if not math.isfinite(lr) or lr < 0:
             raise ValueError("Expected a finite nonnegative learning rate")
-        x = mx.array(rows, dtype=mx.int32)
+        inputs = mx.array(b.inputs, dtype=mx.int32)
+        labels = mx.array(b.targets, dtype=mx.int32)
+        mask = None
+        if b.mask is not None:
+            mask = mx.array(b.mask / b.mask.sum(), dtype=mx.float32)
         if head is not None:
             ids = mx.array(head.ids, dtype=mx.int32)
             targets = mx.array(head.targets, dtype=mx.int32)
             bias = mx.array(head.bias if head.bias is not None
                             else np.zeros(len(head.ids), np.float32))
-        n = len(rows)
+        n = len(b.inputs)
         loss, grads = mx.array(0.0), None
         for start in range(0, n, self.micro_rows):
-            part = x[start : start + self.micro_rows]
+            cut = slice(start, start + self.micro_rows)
+            part = inputs[cut]
             share = part.shape[0] / n
-            if head is None:
-                value, g = self._full(self.params, part)
+            if mask is not None:
+                share = 1.0  # the mask already carries the global normalisation
+                if head is None:
+                    value, g = self._masked_full(self.params, part, labels[cut],
+                                                 mask[cut])
+                else:
+                    value, g = self._masked_sampled(self.params, part, ids,
+                                                    targets[cut], bias, mask[cut])
+            elif head is None:
+                value, g = self._full(self.params, part, labels[cut])
             else:
-                value, g = self._sampled(self.params, part, ids,
-                                         targets[start : start + self.micro_rows], bias)
+                value, g = self._sampled(self.params, part, ids, targets[cut], bias)
             loss = loss + share * value
             if grads is None:
                 grads = {k: share * t for k, t in g.items()}
@@ -200,7 +238,8 @@ class MLXBackend:
         x = mx.array(rows, dtype=mx.int32)
         parts = []
         for start in range(0, len(rows), self.micro_rows):
-            out = self._tokens(self.params, x[start : start + self.micro_rows])
+            part = x[start : start + self.micro_rows]
+            out = self._tokens(self.params, part[:, :-1], part[:, 1:])
             mx.async_eval(out)
             parts.append(out)
         return np.array(mx.concatenate(parts), dtype=np.float32)

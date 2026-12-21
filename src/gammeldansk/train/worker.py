@@ -30,6 +30,7 @@ from ..core import lease as leases
 from ..core.batchplan import BatchPlan, DocFeed, PlanSpec
 from ..core.config import RunConfig
 from ..core.ledger import LedgerRecord
+from ..core.objectives import Batch, ObjectiveStack
 from ..core.sampled_head import SampledHead
 from ..core.schedule import learning_rate
 from ..data.port import Tokenizer
@@ -68,6 +69,7 @@ class Deps:
     provider: str
     holder: str
     clock: Callable[[], float] = time.time
+    objectives: ObjectiveStack | None = None  # None: plain next-token training
 
 
 @dataclass
@@ -138,6 +140,9 @@ class Worker:
         return float(backend.row_losses(self.d.val_rows[:CHECK_ROWS]).mean())
 
     def _meta(self, backend, step, plan, head, best, last_val) -> dict:
+        rng = {"head": head.state_dict()}
+        if self.d.objectives is not None:
+            rng["objectives"] = self.d.objectives.state_dict()
         return {
             "run": self.c.name,
             "step": step,
@@ -145,7 +150,7 @@ class Worker:
             "adam_step": backend.get_state().adam_step,
             "data_cursor": plan.state_dict(),
             "coverage": plan.coverage(),
-            "rng": {"head": head.state_dict()},
+            "rng": rng,
             "config_hash": self.c.recipe_hash(),
             "config": self.c.to_dict(),
             "code": ck.git_commit(),
@@ -191,7 +196,7 @@ class Worker:
                 f"Recovery check failed: {got:.5f} vs saved {meta['check_loss']:.5f}")
         self._log("resume", step=meta["step"], from_backend=meta["backend"],
                   backend=backend.name, check_loss=got, saved=meta["check_loss"])
-        return (meta["step"], meta["data_cursor"], meta["rng"]["head"],
+        return (meta["step"], meta["data_cursor"], meta["rng"],
                 meta.get("best_val_loss"), meta.get("val_loss"))
 
     # The loop
@@ -230,13 +235,16 @@ class Worker:
         try:
             d.health.check(force=True)
             backend = d.make_backend()
-            step, cursor, head_state, best, last_val = self._resume(backend)
+            step, cursor, rng_state, best, last_val = self._resume(backend)
             start_step = saved = step
             result = Result("running", start_step, step)
             plan = BatchPlan(plan_spec(c), d.feed, cursor)
             head = SampledHead(c.model.vocab, c.head.sampled, c.seed, c.head.correct)
-            if head_state is not None:
-                head.load_state_dict(head_state)
+            objectives = d.objectives
+            if rng_state is not None:
+                head.load_state_dict(rng_state["head"])
+                if objectives is not None and "objectives" in rng_state:
+                    objectives.load_state_dict(rng_state["objectives"])
             # Points after the checkpoint from a crashed session are dropped.
             mark = step + 1
             if step:
@@ -248,7 +256,8 @@ class Worker:
             d.notifier.notify("start", f"{c.name}: {d.provider} from step {step}")
             self._log("start", run=c.name, step=step, backend=backend.name,
                       device=backend.device, precision=backend.precision,
-                      micro_rows=backend.micro_rows, provider=d.provider)
+                      micro_rows=backend.micro_rows, provider=d.provider,
+                      objectives=[o.kind for o in c.objectives])
 
             t0 = time.monotonic()
             beat = d.clock()
@@ -287,11 +296,14 @@ class Worker:
                 except StopIteration:
                     reason = "data exhausted"
                     break
+                batch = rows
+                if objectives is not None:
+                    batch = objectives.apply(rows, plan.last_passes, step)
                 lr = learning_rate(step + 1, self.total, c.optim.lr, c.schedule)
                 sample = None
                 if step < c.head.until * self.total and c.head.sampled < c.model.vocab:
-                    sample = head.draw(rows)
-                r = backend.train_step(rows, lr, sample)
+                    sample = head.draw(batch)
+                r = backend.train_step(batch, lr, sample)
                 step += 1
                 result.end_step = step
                 losses.append(r.loss)
@@ -302,6 +314,8 @@ class Worker:
                         "step": step, "lr": lr, "loss": r.loss,
                         "grad_norm": r.grad_norm,
                         "batch": hashlib.sha256(rows.tobytes()).hexdigest()[:16],
+                        "inputs": (hashlib.sha256(batch.inputs.tobytes()).hexdigest()
+                                   [:16] if isinstance(batch, Batch) else None),
                         "head": sample is not None, "backend": backend.name}) + "\n")
                     trace.flush()
 

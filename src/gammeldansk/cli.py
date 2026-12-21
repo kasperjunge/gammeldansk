@@ -96,7 +96,11 @@ def _wire(args, c, store, kind: str):
                       context=d.context, device=args.device, precision=args.precision,
                       micro_rows=args.micro_rows)
 
+    from .objectives import build as build_objectives
+
     return Deps(
+        objectives=build_objectives(c.objectives, c.model.vocab, c.seed,
+                                    c.budget.steps),
         store=store, make_backend=make_backend, feed=feed, val_rows=val_rows,
         val_labels=val_labels, tokenizer=tok, byte_widths=tok.byte_widths(),
         health=health,

@@ -26,10 +26,18 @@ import torch
 import torch.nn.functional as F
 
 from ...core.config import ModelSpec, OptimConfig
+from ...core.objectives import Batch, as_batch
 from ...core.sampled_head import HeadSample
 from ...model import init_weights, parameter_shapes
 from ...model.hf import build
-from ..port import StepResult, TrainState, check_optim, check_rows, default_micro_rows
+from ..port import (
+    StepResult,
+    TrainState,
+    check_batch,
+    check_optim,
+    check_rows,
+    default_micro_rows,
+)
 
 
 def pick_device(device: str | None) -> str:
@@ -136,22 +144,31 @@ class TorchBackend:
 
     # Training
 
-    def _loss(self, part, labels, head, ids, bias):
+    def _loss(self, part, labels, head, ids, bias, mask=None):
         h = self.net.model(input_ids=part).last_hidden_state
         weight = self.net.model.embed_tokens.weight
         if head is None:
             logits = h @ weight.to(h.dtype).T
         else:
             logits = h @ weight[ids].to(h.dtype).T + bias.to(h.dtype)
-        return F.cross_entropy(logits.float().flatten(0, 1), labels.reshape(-1))
+        if mask is None:
+            return F.cross_entropy(logits.float().flatten(0, 1), labels.reshape(-1))
+        ce = F.cross_entropy(logits.float().flatten(0, 1), labels.reshape(-1),
+                             reduction="none")
+        return (ce * mask.reshape(-1)).sum()
 
-    def train_step(self, rows: np.ndarray, lr: float,
+    def train_step(self, rows: np.ndarray | Batch, lr: float,
                    head: HeadSample | None = None) -> StepResult:
-        check_rows(rows, self.spec.vocab)
+        b = as_batch(rows)
+        check_batch(b, self.spec.vocab)
         if not math.isfinite(lr) or lr < 0:
             raise ValueError("Expected a finite nonnegative learning rate")
         self.net.train()
-        x = self._tensor(rows)
+        x, y = self._tensor(b.inputs), self._tensor(b.targets)
+        mask = None
+        if b.mask is not None:
+            mask = torch.as_tensor(b.mask / b.mask.sum(), dtype=torch.float32,
+                                   device=self.device)
         ids = bias = None
         if head is not None:
             ids = self._tensor(head.ids)
@@ -161,14 +178,16 @@ class TorchBackend:
         for group in self.opt.param_groups:
             group["lr"] = lr
         self.opt.zero_grad(set_to_none=True)
-        n, total = len(rows), torch.zeros((), device=self.device)
+        n, total = len(x), torch.zeros((), device=self.device)
         for start in range(0, n, self.micro_rows):
-            part = x[start : start + self.micro_rows]
-            labels = part[:, 1:] if head is None else targets[
-                start : start + self.micro_rows]
+            cut = slice(start, start + self.micro_rows)
+            part = x[cut]
+            labels = y[cut] if head is None else targets[cut]
             with self._amp():
-                loss = self._loss(part[:, :-1], labels, head, ids, bias)
-            loss = loss * (len(part) / n)
+                loss = self._loss(part, labels, head, ids, bias,
+                                  None if mask is None else mask[cut])
+            if mask is None:
+                loss = loss * (len(part) / n)
             (self.scaler.scale(loss) if self.scaler else loss).backward()
             total = total + loss.detach()
         if self.scaler:
