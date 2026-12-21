@@ -39,7 +39,8 @@ def trace(runs):
 
 def latest(runs):
     slots = json.loads((runs / "tiny-local" / "slots.json").read_text())
-    return ck.load(runs / "tiny-local" / "checkpoints" / f"step-{slots['latest']['step']}")
+    step = slots["latest"]["step"]
+    return ck.load(runs / "tiny-local" / "checkpoints" / f"step-{step}")
 
 
 def report(name, value):
