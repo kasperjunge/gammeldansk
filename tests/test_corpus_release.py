@@ -57,3 +57,26 @@ def test_release_folder(setup, engine):
                        "early:1850:4:1": ("mixed_en", "")}
     assert m["stats"]["kept"] == 2
     assert manifest.verify(out) == 2
+
+
+@pytest.mark.skipif(shutil.which("c++") is None, reason="needs a C++17 compiler")
+def test_stages_in_chunks_match_one_python_pass(tmp_path):
+    ref = tmp_path / "ref.parquet"
+    stage.write([row("eno", i, text(i)) for i in range(5)], ref)
+    stages = []
+    for k in range(3):
+        rows = [row("kbl", 100 * k + j, text(10000 + 1000 * k + j)) for j in range(6)]
+        rows.append(row("kbl", 100 * k + 50, text(k)))          # copy of a reference
+        if k:
+            rows.append(row("kbl", 100 * k + 60, text(10000 + 1000 * (k - 1) + 2)))
+            rows.append(row("kbl", 100 * k + 61, text(10000 + 1000 * k + 3)))
+        d = tmp_path / f"s{k}"
+        release._write_stage(iter(rows), d, "test", {}, {}, Counter())
+        stages.append(d)
+    py = release.decide([ref], stages, engine="python")
+    nat = release.decide([ref], stages, engine="native", work=tmp_path / "w")
+    assert [d.previous for d in nat] == [d.previous for d in py]
+    assert sum(1 for d in py if d.previous) == 7
+    m = release.build([ref], stages, tmp_path / "out", engine="native",
+                      work=tmp_path / "w2")
+    assert m["outputs"]["kbl.parquet"]["rows"] == 18 and m["stats"]["exact"] == 7

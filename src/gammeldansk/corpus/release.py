@@ -118,15 +118,38 @@ def decide(references: list, stages: list[Path], rule: str = "v011",
         raise ValueError("The native tools implement the v0.11 rule only")
     from .dedup import native
 
+    # One query per stage keeps memory bounded. After each stage its
+    # survivors are indexed as a reference for the next, which gives the
+    # same decisions as one pass. `numbers` maps index rows to global rows.
+    work = Path(work)
     tools = native.compile_tools(work)
-    indexes = []
+    indexes, numbers, total = [], [], 0
     for i, ref in enumerate(references):
-        index = Path(work) / f"ref-{i}.bin"
-        native.build_index(tools, (t for _, t, _, _ in _texts(ref)), index)
+        index = work / f"ref-{i}.bin"
+        n = native.build_index(tools, (t for _, t, _, _ in _texts(ref)), index)
         indexes.append(index)
-    rows = ((t, False) for s in stages for _, t, _, _ in _texts(s / "rows.parquet"))
-    return native.query(tools, indexes, rows, Path(work) / "decisions.bin")
-
+        numbers.extend(range(total + 1, total + n + 1))
+        total += n
+    out: list[Decision] = []
+    for k, s in enumerate(stages):
+        texts = [t for _, t, _, _ in _texts(s / "rows.parquet")]
+        got = native.query(tools, indexes, ((t, False) for t in texts),
+                           work / f"decisions-{k}.bin")
+        (work / f"decisions-{k}.bin").unlink()
+        for d in got:
+            prev = d.previous
+            if prev:
+                prev = numbers[prev - 1] if prev <= len(numbers) else (
+                    total + prev - len(numbers))
+            out.append(Decision(prev, d.shared, d.total, d.letters))
+        keep = [j for j, d in enumerate(got) if not d.previous]
+        index = work / f"stage-{k}.bin"
+        if keep:
+            native.build_index(tools, (texts[j] for j in keep), index)
+            indexes.append(index)
+            numbers.extend(total + j + 1 for j in keep)
+        total += len(texts)
+    return out
 
 def _ids(sources: list, wanted: set[int]) -> dict[int, tuple[str, str]]:
     """Resolve row numbers to (ID, text SHA-256) with one pass."""
@@ -147,14 +170,13 @@ def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
     decisions = decide(references, stages, rule, engine, work)
     sources = [*references, *(s / "rows.parquet" for s in stages)]
     matched = _ids(sources, {d.previous for d in decisions if d.previous})
-    removed, totals, outputs, i = [], Counter(), [], 0
+    removed, totals, outputs, i, writers = [], Counter(), [], 0, {}
     for s in stages:
         meta = mf.read(s)
         flags = {r["id"]: r["reason"] for r in pq.read_table(
             s / "screen.parquet").to_pylist()}
         source = None
         f = pq.ParquetFile(s / "rows.parquet")
-        writer = None
         for batch in f.iter_batches(BATCH):
             keep = []
             cols = {n: batch.column(n).to_pylist() for n in
@@ -177,14 +199,16 @@ def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
                                     "reason": reason, "matched_id": other,
                                     "year": cols["year"][j], "words": cols["words"][j],
                                     "shared": d.shared, "union": d.total})
-            if writer is None:
+            if source not in writers:
                 name = f"{source}.parquet"
-                writer = pq.ParquetWriter(out / name, stage.SCHEMA, **stage.OPTIONS)
+                writers[source] = pq.ParquetWriter(out / name, stage.SCHEMA,
+                                                   **stage.OPTIONS)
                 outputs.append(name)
-            writer.write_table(pa.Table.from_batches([batch]).filter(pa.array(keep)))
-        if writer is not None:
-            writer.close()
+            writers[source].write_table(
+                pa.Table.from_batches([batch]).filter(pa.array(keep)))
         totals[f"stage:{meta['step']}"] += 1
+    for w in writers.values():
+        w.close()
     if i != len(decisions):
         raise ValueError("Decision stream and stages differ in length")
     pq.write_table(pa.Table.from_pylist(removed, schema=REMOVED),
