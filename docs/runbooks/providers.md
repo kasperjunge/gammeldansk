@@ -83,11 +83,14 @@ the run, and returns the notebook link:
 - The notebook is generated from `compute/colab/notebook.py`, which embeds
   `compute/code.py` `BOOTSTRAP` verbatim (`gd colab notebook`). A test
   fails if `notebooks/colab_worker.ipynb` drifts from it.
-- It is published as a secret GitHub gist (`gd colab publish`), because
+- It is published as a secret GitHub gist, because
   Colab opens a gist without GitHub access, while the private repo needs
   Colab to have GitHub authorised. Drive would need a Drive upload step
   and sharing settings; a gist is one `gh` call and a stable link. The
   notebook holds no secrets: it reads `HF_TOKEN` from Colab secrets.
+- Every Colab start (`gd colab --run`, the orchestrator) compares the
+  SHA-256 of the gist's notebook with the generated one and republishes
+  the gist if they differ. `gd colab publish` does it by hand.
 - With `RUN` empty (the default) the notebook takes the run from
   `next.json`, so the person or agent who opens it types nothing. `RUN`
   still overrides it.

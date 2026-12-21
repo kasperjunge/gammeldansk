@@ -23,3 +23,18 @@ class FakeFeed:
 
     def prefetch(self, genre, group):
         self.prefetched.append((genre, group))
+
+
+class FakeGist:
+    """In-memory GistClient: files by (gist id, name), with a write log."""
+
+    def __init__(self, files=None):
+        self.files = dict(files or {})
+        self.writes = []
+
+    def read(self, gist_id, filename):
+        return self.files.get((gist_id, filename))
+
+    def write(self, gist_id, filename, content):
+        self.writes.append((gist_id, filename))
+        self.files[(gist_id, filename)] = content

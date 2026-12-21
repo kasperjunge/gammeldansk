@@ -5,9 +5,10 @@ from pathlib import Path
 import huggingface_hub
 import pytest
 
+from fakes import FakeGist
 from gammeldansk.compute import colab, control
 from gammeldansk.compute.code import BOOTSTRAP, CLOUD_LEASE_SECONDS
-from gammeldansk.compute.colab.notebook import RESOLVE
+from gammeldansk.compute.colab.notebook import RESOLVE, render
 from gammeldansk.core import lease as L
 from test_orchestrator import make
 
@@ -71,10 +72,13 @@ def test_colab_start_points_next_json_at_the_run(tmp_path, monkeypatch):
 
     monkeypatch.setattr(code, "publish", lambda *a, **k: {"commit": "c0ffee"})
     written = []
-    p = colab.ColabProvider(tmp_path, write_next=lambda *a: written.append(a))
+    gist = FakeGist({(colab.GIST_ID, colab.FILE): render()})
+    p = colab.ColabProvider(tmp_path, write_next=lambda *a: written.append(a),
+                            gist=gist)
     out = p.start(str(cfg))
     assert written == [("x", "Juunge/gd-run-x", "c0ffee")]
     assert out["link"].startswith("https://colab.research.google.com/gist/")
+    assert out["gist"] == "current" and gist.writes == []
 
 
 def test_colab_status_sees_a_lost_lease():
