@@ -15,7 +15,7 @@ fetch sources → raw corpus → filters → dedup → publish dataset revision
 - [known-issues.md](known-issues.md): what is wrong or unresolved in the data.
 - [next-revision.md](next-revision.md): the plan for the next dataset revision.
 - [lessons.md](lessons.md): what the corpus and quality studies taught us.
-- [minimal-filtering.md](minimal-filtering.md): proposal to replace the press criteria with minimal gates.
+- [minimal-filtering.md](minimal-filtering.md): the decision to drop all filters.
 
 ## Where things live
 
