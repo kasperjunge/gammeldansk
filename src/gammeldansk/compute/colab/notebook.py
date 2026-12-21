@@ -80,7 +80,7 @@ print("GD_RUN", RUN, RUN_REPO)
 TRAIN = """#@title Train until the deadline, then checkpoint and release
 import shutil
 rc = gd_worker(RUN_REPO, "colab", DEADLINE, WAIT_LEASE_MINUTES * 60, WORK, EXTRA_ARGS,
-               lease_seconds=LEASE_SECONDS, run=RUN)
+               lease_seconds=LEASE_SECONDS, run=RUN, control_repo=CONTROL_REPO)
 shutil.rmtree(WORK, ignore_errors=True)
 print("GD_EXIT", rc)
 """

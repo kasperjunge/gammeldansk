@@ -302,15 +302,17 @@ def _status(args) -> int:
     logging.disable(logging.WARNING)
     path = resolve_config(args.run)
     c = config.load(path)
+    import tempfile
+    from types import SimpleNamespace
+
+    tmp = tempfile.TemporaryDirectory(prefix="gd-status-")
     if c.store.kind == "hf":
         from .runs.hf_hub import HfHubRunStore
 
-        store = HfHubRunStore(c.store_repo, c.name, Path(args.runs_dir) / ".status",
-                              provider="status", create=False)
-    else:
-        from .runs.local import LocalRunStore
-
-        store = LocalRunStore(args.runs_dir, c.name)
+        store = HfHubRunStore(c.store_repo, c.name, tmp.name, provider="status",
+                              create=False)
+    else:  # read the files directly; a LocalRunStore would create its folder
+        store = SimpleNamespace(root=Path(args.runs_dir) / c.name)
     all_providers = providers(c, path, args.runs_dir)
     hub = c.store.kind == "hf"
     r = report(
@@ -322,6 +324,7 @@ def _status(args) -> int:
                       if hub else None),
         orchestrator_state=Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
         runs_dir=args.runs_dir, stall_seconds=args.stall_seconds)
+    tmp.cleanup()
     print(json.dumps(r, indent=1) if args.json else text(r))
     return 0
 

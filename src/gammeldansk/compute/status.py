@@ -170,7 +170,9 @@ def report(c, store, providers: dict, *, now: float,
     train = next((r for r in reversed(rows) if "tokens_per_s" in r), None)
     val = next((r for r in reversed(rows) if "val_loss" in r), None)
     hb = c.checks.heartbeat_seconds
-    stall = stall_seconds or max(2.5 * hb, 120.0)
+    ttl = (lease.expires_at - lease.heartbeat_at) if lease else c.checks.lease_seconds
+    # Default: 2.5 beats (at least 2 min), but never more than half the lease.
+    stall = stall_seconds or min(max(2.5 * hb, 120.0), ttl / 2)
     total = c.budget.steps
 
     step = max(step_ck, train["step"] if train else 0)
@@ -222,7 +224,8 @@ def report(c, store, providers: dict, *, now: float,
         out["session"] = {k: session.get(k) for k in
                           ("provider", "host", "state", "rc")}
         out["session"]["age_s"] = _age(now, session.get("at"))
-        if session.get("deadline") and (holder in (None, session.get("provider"))):
+        if (session.get("deadline") and session.get("state") != "ended"
+                and holder in (None, session.get("provider"))):
             out["deadline"] = {"at": session["deadline"],
                                "in_s": round(session["deadline"] - now, 1),
                                "provider": session.get("provider")}
@@ -274,7 +277,8 @@ def verdict(r: dict, lease: Lease | None, now: float, stall: float) -> tuple[str
     if lease is not None:
         return "lost", (f"{lease.holder} stopped heartbeating "
                         f"{now - lease.heartbeat_at:.0f} s ago; the lease expired "
-                        f"{now - lease.expires_at:.0f} s ago at step {r['step']}")
+                        f"{now - lease.expires_at:.0f} s ago; resume point: "
+                        f"checkpoint step {(r['checkpoint'] or {}).get('step', 0)}")
     s = r.get("session")
     if s and s.get("state") in ("starting", "training") and (
             s.get("age_s") or 0) < START_WINDOW:
