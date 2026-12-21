@@ -34,9 +34,11 @@ class TensorBoard:
         self.layout_pb2, self.layout_meta, self.text_meta = (
             layout_pb2, layout_meta, text_meta)
         self.writer = EventFileWriter(str(self.logdir), flush_secs=10)
+        self.wall: float | None = None  # board sync sets the original time
 
     def _event(self, step: int, **kw) -> None:
-        self.writer.add_event(self.Event(wall_time=time.time(), step=step, **kw))
+        wall = self.wall if self.wall is not None else time.time()
+        self.writer.add_event(self.Event(wall_time=wall, step=step, **kw))
 
     def layout(self, step: int) -> None:
         L = self.layout_pb2

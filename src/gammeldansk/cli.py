@@ -2,7 +2,7 @@
 
     gd worker --run configs/<x>.toml       train or resume a run
     gd experiment --run configs/<x>.toml   short local run, no checkpoints
-    gd board                               print the TensorBoard logdir
+    gd board path|sync|serve|install       the TensorBoard, synced from HF
     gd config --run configs/<x>.toml       print the resolved config
     gd mac plist|start|stop|status         run the worker under launchd
     gd export --run <x> --out <dir>        export the best checkpoint to HF
@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import platform
 import socket
 import sys
@@ -44,13 +45,27 @@ def _logger(path: Path):
     return log
 
 
+def open_store(c, runs_dir, provider: str = "mac", kind: str | None = None):
+    """The run's RunStore, from the config's [store] section."""
+    kind = kind or c.store.kind
+    if kind == "hf":
+        from .runs.hf_hub import HfHubRunStore
+
+        runs = Path(runs_dir)
+        return HfHubRunStore(c.store_repo, c.name, runs, provider=provider,
+                             health_log=runs / c.name / "logs" / "health.jsonl")
+    from .runs.local import LocalRunStore
+
+    return LocalRunStore(runs_dir, c.name)
+
+
 def _wire(args, c, store, kind: str):
     """Build the worker's dependencies from adapters."""
     from .backends.registry import create
     from .data import panel, tokenizer
     from .data.feed import GenreFeed
     from .data.hf_parquet import HfParquetSource
-    from .monitor.port import LogNotifier, NullHealth
+    from .monitor.port import LogNotifier, NullBoard, NullHealth
     from .monitor.tensorboard import TensorBoard
     from .train.worker import Deps
 
@@ -79,7 +94,10 @@ def _wire(args, c, store, kind: str):
     return Deps(
         store=store, make_backend=make_backend, feed=feed, val_rows=val_rows,
         val_labels=val_labels, tokenizer=tok, byte_widths=tok.byte_widths(),
-        health=health, board=TensorBoard(store.root / "board"),
+        health=health,
+        # Hub runs reach the board through `gd board sync`, from any provider.
+        board=(NullBoard() if hasattr(store, "repo")
+               else TensorBoard(store.root / "board")),
         notifier=LogNotifier(), provider=args.provider,
         holder=f"{args.provider}:{socket.gethostname()}",
     ), feed
@@ -101,7 +119,9 @@ def _train(args, kind: str) -> int:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
         store = LocalRunStore(runs / "experiments", f"{c.name}-{stamp}")
     else:
-        store = LocalRunStore(runs, c.name)
+        store = open_store(c, runs, args.provider, args.store)
+        if hasattr(store, "ensure_run"):
+            store.ensure_run(c.to_dict(), c.recipe_hash())
     store.clear_scratch()
     log = _logger(store.root / "logs" / "worker.jsonl")
     try:
@@ -111,6 +131,7 @@ def _train(args, kind: str) -> int:
                 kind=kind,
                 save_checkpoints=(kind == "segment") or args.save_checkpoints,
                 stop_at_step=args.stop_at_step, max_seconds=args.max_seconds,
+                deadline=args.deadline, wait_lease=args.wait_lease,
                 stop_file=store.root / "STOP",
                 trace=store.root / "logs" / "trace.jsonl" if args.trace else None,
                 log=log,
@@ -134,10 +155,27 @@ def _train(args, kind: str) -> int:
 
 
 def _board(args) -> int:
-    runs = Path(args.runs_dir).resolve()
-    logdir = runs / args.name / "board" if args.name else runs
-    print(logdir)
-    print(f"uv run tensorboard --logdir {logdir}", file=sys.stderr)
+    logdir = Path(args.logdir).resolve()
+    if args.action == "path":
+        print(logdir)
+    elif args.action == "sync":
+        from .monitor.board_sync import sync_all
+
+        repos = [args.repo] if args.repo else None
+        print(json.dumps(sync_all(logdir, repos)))
+    elif args.action == "serve":
+        from .monitor.board_serve import serve
+
+        logging.disable(logging.WARNING)
+        serve(logdir, args.login or os.environ.get("GD_LOGIN", ""), args.port,
+              args.sync_every)
+    else:
+        from .monitor.board_serve import install
+
+        login = args.login or os.environ.get("GD_LOGIN", "")
+        if not login:
+            raise SystemExit("Set GD_LOGIN or --login to the owner's Tailscale login")
+        print(install(REPO, logdir, login, args.port, args.sync_every))
     return 0
 
 
@@ -166,10 +204,9 @@ def _export(args) -> int:
     from .core import config
     from .data import tokenizer
     from .model.hf import export
-    from .runs.local import LocalRunStore
 
     c = config.load(args.run)
-    store = LocalRunStore(args.runs_dir, c.name)
+    store = open_store(c, args.runs_dir)
     ref = store.best_checkpoint() if args.slot == "best" else store.latest_checkpoint()
     if ref is None:
         raise SystemExit("No checkpoint")
@@ -200,6 +237,12 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--steps", type=int, help="Override budget.steps")
         p.add_argument("--stop-at-step", type=int)
         p.add_argument("--max-seconds", type=float)
+        p.add_argument("--deadline", type=float,
+                       help="Unix time to stop by (provider session limit)")
+        p.add_argument("--wait-lease", type=float, default=0.0,
+                       help="If the lease is held, ask for a handover and wait")
+        p.add_argument("--store", choices=["local", "hf"],
+                       help="Override the config's store kind")
         p.add_argument("--trace", action="store_true",
                        help="Write per-step batch hash, LR and loss to logs/")
         p.add_argument("--no-health", action="store_true")
@@ -207,8 +250,13 @@ def main(argv: list[str] | None = None) -> int:
                        help="Experiments only: keep checkpoints")
 
     b = sub.add_parser("board")
-    b.add_argument("--runs-dir", default=str(REPO / "runs"))
-    b.add_argument("--name", help="One run; default is all runs")
+    b.add_argument("action", nargs="?", default="path",
+                   choices=["path", "sync", "serve", "install"])
+    b.add_argument("--logdir", default=str(REPO / "runs" / "board"))
+    b.add_argument("--repo", help="sync: one run repo; default is all gd-run-*")
+    b.add_argument("--port", type=int, default=6006)
+    b.add_argument("--sync-every", type=float, default=300)
+    b.add_argument("--login", help="Owner's Tailscale login; default GD_LOGIN")
 
     show = sub.add_parser("config")
     show.add_argument("--run", required=True)
