@@ -51,3 +51,11 @@ def test_ledger_round_trip():
                      0, 10, "t0", "t1", "budget", {"val_loss": 3.2})
     assert LedgerRecord.from_json(r.to_json()) == r
     assert json.loads(r.to_json())["kind"] == "experiment"
+
+
+def test_same_holder_takes_over_after_crash():
+    s = MemoryStore()
+    a = L.acquire(s, "mac:mini", 60, now=0)
+    b = L.acquire(s, "mac:mini", 60, now=5)
+    assert b and b.token != a.token
+    assert L.heartbeat(s, a, 60, now=6) is None

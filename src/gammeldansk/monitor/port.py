@@ -1,0 +1,73 @@
+"""Monitor ports: Health guard, Board and Notifier.
+
+Adapters: monitor.mac_health, monitor.tensorboard, and a log notifier here.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Protocol
+
+# The only tags the board gets. Everything else stays in JSONL logs.
+VALIDATION = "validation loss/"
+TRAIN_LOSS = "training/loss"
+TRAIN_LR = "training/learning rate"
+PERCENT = "progress/percent done"
+SPEED = "progress/tokens per second"
+PROVIDER = "provider/current"
+SAMPLES = "samples"
+PROVIDER_CODES = {"mac": 1, "kaggle": 2, "colab": 3}
+
+
+class HealthStop(RuntimeError):
+    """The machine is not safe to keep training on. Stop cleanly."""
+
+
+class Health(Protocol):
+    def check(self, force: bool = False) -> None:
+        """Raise HealthStop if the machine is unsafe. Cheap when called often."""
+        ...
+
+
+class NullHealth:
+    def check(self, force: bool = False) -> None:
+        return None
+
+
+class Board(Protocol):
+    def layout(self, step: int) -> None: ...
+
+    def restart(self, step: int) -> None:
+        """Mark a resume: points after `step` from an earlier session are dropped."""
+        ...
+
+    def scalars(self, step: int, values: dict[str, float]) -> None: ...
+
+    def text(self, step: int, tag: str, text: str) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class NullBoard:
+    def layout(self, step: int) -> None: ...
+
+    def restart(self, step: int) -> None: ...
+
+    def scalars(self, step: int, values: dict[str, float]) -> None: ...
+
+    def text(self, step: int, tag: str, text: str) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class Notifier(Protocol):
+    def notify(self, event: str, message: str) -> None: ...
+
+
+class LogNotifier:
+    """Placeholder until a push service is chosen: one JSON line on stderr."""
+
+    def notify(self, event: str, message: str) -> None:
+        print(json.dumps({"notify": event, "message": message}), file=sys.stderr,
+              flush=True)

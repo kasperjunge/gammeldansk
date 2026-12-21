@@ -46,8 +46,14 @@ class LeaseStore(Protocol):
 
 
 def acquire(store: LeaseStore, holder: str, ttl: float, now: float) -> Lease | None:
+    """Take a free or expired lease.
+
+    A holder may also take over its own live lease. Use this only with a
+    holder name that is unique per machine and a machine-wide lock, so the
+    previous process is known to be dead (for example after a crash).
+    """
     current, version = store.read_lease()
-    if current is not None and current.alive(now):
+    if current is not None and current.alive(now) and current.holder != holder:
         return None
     lease = Lease(holder, uuid.uuid4().hex, now, now, now + ttl)
     return lease if store.write_lease(lease, version) is not None else None
