@@ -1,0 +1,523 @@
+{
+ "note": "Originals by catalog path, from the inputs recorded in the homerepo release manifests. direct: the URL gives the exact catalogued bytes. recompressed: the URL gives the uncompressed file, which was stored zstd-compressed, so a refetch gets the same content under a new SHA-256. assembled: built from many requests by a one-off homerepo script; the bucket copy is the only copy. url, when present, names the publisher.",
+ "sources": {
+  "raw/biography14/bricka.zip": {
+   "kind": "assembled",
+   "sha256": "dda86df232e99dad902ca6d89cf21ef7bf490aeb43a6981b7f7a978ec0b51008",
+   "size": 875197571,
+   "url": "https://slaegtsbibliotek.dk/online-lister/alle-online"
+  },
+  "raw/books/automobiles-review.pdf": {
+   "kind": "assembled",
+   "sha256": "63198e3d122a8f3a6b698fcd3cdc7ac74069e6749f055b31eb48c127fe6883f1",
+   "size": 9116144
+  },
+  "raw/books/jensen.parquet": {
+   "kind": "direct",
+   "sha256": "285bca5e359212b798b27b7f6d420e529219ae55406965cda3ee93952bae7499",
+   "size": 633970,
+   "url": "https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/resolve/cf88e1afe7a886bae6e1c8caeb1549091227373b/data/jvj/data.parquet"
+  },
+  "raw/books/pelle-1.txt": {
+   "kind": "direct",
+   "sha256": "f7a89fecf135d8e1c68e9951472390ef8ca77da1e4f39262b581d66e66d1ce30",
+   "size": 577235,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/7/6/5/6/76563/76563-0.txt"
+  },
+  "raw/books/pelle-2.txt": {
+   "kind": "direct",
+   "sha256": "7f0185a6493c9efa2402ff39e1a8a6f70637865e510097a35666af49c4991775",
+   "size": 516340,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/7/6/7/2/76723/76723-0.txt"
+  },
+  "raw/books/pelle-3.txt": {
+   "kind": "direct",
+   "sha256": "9d262d12fb27016a28c6adcf6648d9b213df039712e2491d8a8840d8c984264b",
+   "size": 684063,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/7/6/8/8/76883/76883-0.txt"
+  },
+  "raw/books/pelle-4.txt": {
+   "kind": "direct",
+   "sha256": "205716fb991115c28f9b67c49d409bf18e13d82465f7079aae4f3f069bd3ac92",
+   "size": 465811,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/7/7/0/3/77037/77037-0.txt"
+  },
+  "raw/books/windmill-1900.pdf": {
+   "kind": "assembled",
+   "sha256": "38ad8b1790da1eb00482aa0c64836b7d08a3207b984cc5f374408acf5a5ae7c9",
+   "size": 59447004
+  },
+  "raw/chamber-audit14/scans.zip": {
+   "kind": "assembled",
+   "sha256": "9f6bb7748d8af0a836cb64c9ecdc7e6f24ba444c6911eb31b02e38c2d96eb9d8",
+   "size": 20006498
+  },
+  "raw/chamber14/sessions.zip.zst": {
+   "kind": "assembled",
+   "sha256": "dc90abf488acf2841995b165b0cd1a98a8998315ee11f9f2a8c448a04ebceee7",
+   "size": 78042482,
+   "url": "https://www.folketingstidende.dk/da/guide-til-dokumenter/rigsdagens-samlinger"
+  },
+  "raw/debates07/19051F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "60eeda9d3575b144e3a04c6eea279219e6e7cb879233ed35ae611df84132480b",
+   "size": 14443735,
+   "url": "https://ebog.folketingstidende.dk/19051/19051F/?page=1"
+  },
+  "raw/debates07/19251F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "4f99fb39affe11d998c7d52b0f68c29d1d989ee77c89adbb107d757115b5f8c9",
+   "size": 16163202,
+   "url": "https://ebog.folketingstidende.dk/19251/19251F/?page=1"
+  },
+  "raw/debates07/19351F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "4a253c64fc91f0015291260b6083d32f1f742f52d904d7e0680f0caa1ee90637",
+   "size": 10985388,
+   "url": "https://ebog.folketingstidende.dk/19351/19351F/?page=1"
+  },
+  "raw/debates08/19361F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "f2671d2565f3ac812ab2413760b2b2727455e52464af3a338f3a730850ce2207",
+   "size": 23566630,
+   "url": "https://ebog.folketingstidende.dk/19361/19361F/?page=1"
+  },
+  "raw/debates08/19371F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "285fddee3c2f3b235db683ca10cc3937b01e93fcb768a34355c7c88d58e4ae26",
+   "size": 31319240,
+   "url": "https://ebog.folketingstidende.dk/19371/19371F/?page=1"
+  },
+  "raw/debates08/19401F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "c7ee7c6b957eefdefb396fe4c6c25e82aa2be88f7e78364c140834ab4ac8494f",
+   "size": 13628177,
+   "url": "https://ebog.folketingstidende.dk/19401/19401F/?page=1"
+  },
+  "raw/debates08/19411F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "a33562c30fca0a86851ef471461dc01fdbfc2cb905da960ca4f1da8e693835e7",
+   "size": 12564082,
+   "url": "https://ebog.folketingstidende.dk/19411/19411F/?page=1"
+  },
+  "raw/debates08/19421F-joined.zip.zst": {
+   "kind": "assembled",
+   "sha256": "59fa7a1bfa117206432ae40c5375f7256391db9e25d8f7895bde447457d3c953",
+   "size": 10422522,
+   "url": "https://ebog.folketingstidende.dk/19421/19421F/?page=1"
+  },
+  "raw/encyclopedia13/salmonsen.zip.zst": {
+   "kind": "assembled",
+   "sha256": "459717f4af2a9d02453d001b4fe488ddba88e47e0791997b2abeb5d54f56e972",
+   "size": 57976186,
+   "url": "https://runeberg.org/salmonsen/2/salmonsen-2.lst"
+  },
+  "raw/gutenberg07/34747.txt": {
+   "kind": "direct",
+   "sha256": "2b20eeb9dcb7f5e48c8bf888c8cef6b053b6bb1880b881555855d636e6cbeaf2",
+   "size": 349156,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/3/4/7/4/34747/34747-0.txt"
+  },
+  "raw/gutenberg07/35886.txt": {
+   "kind": "direct",
+   "sha256": "2f6fb2b0ea6b1720e8046072ee92dfa31343173c437c172dd92710565e202741",
+   "size": 296535,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/3/5/8/8/35886/35886-8.txt"
+  },
+  "raw/gutenberg07/36871.txt": {
+   "kind": "direct",
+   "sha256": "65148bfc98e5d2f42508c9342c71bf83167d5d8c671330a7c078d71b5fab3822",
+   "size": 309913,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/3/6/8/7/36871/36871-8.txt"
+  },
+  "raw/gutenberg07/36942.txt": {
+   "kind": "direct",
+   "sha256": "858046411f37ec56720034e64a8734cfbb93eb3ef7d6c0ac79ce125bf48500ff",
+   "size": 425514,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/3/6/9/4/36942/36942-0.txt"
+  },
+  "raw/gutenberg07/38080.txt": {
+   "kind": "direct",
+   "sha256": "6a9812708afcad5224e4bacd08b4238026d83d602d684fa341d331c248276a63",
+   "size": 457933,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/3/8/0/8/38080/38080-8.txt"
+  },
+  "raw/gutenberg07/40291.txt": {
+   "kind": "direct",
+   "sha256": "bda486fe667f2ae4c5a24ca0e993cf542badef0a4ca6c3d2f7e39ef13c5d3e10",
+   "size": 472041,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/4/0/2/9/40291/40291-0.txt"
+  },
+  "raw/gutenberg07/43275.txt": {
+   "kind": "direct",
+   "sha256": "1d84590f5f29efc788191c377c438358a2cb535ad77d9df85a601acd0a3700c1",
+   "size": 389300,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/4/3/2/7/43275/43275-0.txt"
+  },
+  "raw/gutenberg07/43290.txt": {
+   "kind": "direct",
+   "sha256": "8f830916095c20e9da837b17215573c3b6f5405f29bdf5a8547e4bdb399d87ce",
+   "size": 229683,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/4/3/2/9/43290/43290-0.txt"
+  },
+  "raw/gutenberg07/51384.txt": {
+   "kind": "direct",
+   "sha256": "ea36120e96a9197a314b443316e3a237fe1e1389bd1726557b64aa08747d70ae",
+   "size": 530399,
+   "url": "https://www.mirrorservice.org/sites/ftp.ibiblio.org/pub/docs/books/gutenberg/5/1/3/8/51384/51384-0.txt"
+  },
+  "raw/journals07/bhl.zip": {
+   "kind": "assembled",
+   "sha256": "d93f760c9b54ce09a51673d35c16d8b0062c5550ff2f2791e76865ba7fed87c5",
+   "size": 24826583,
+   "url": "https://archive.org/details/biodiversity"
+  },
+  "raw/journals08/bhl.zip": {
+   "kind": "assembled",
+   "sha256": "a69a07f15126edf0949bdd0fa4675fde3a7f42245e32ef7dce7c40b0eed017a9",
+   "size": 80328116,
+   "url": "https://archive.org/details/biodiversity"
+  },
+  "raw/journals13/bhl.zip": {
+   "kind": "assembled",
+   "sha256": "3e0230c8d9c42d0ccb862534953d30fe2eff037542dd53c0b4445b61f3703c72",
+   "size": 9205454,
+   "url": "https://archive.org/details/biodiversity"
+  },
+  "raw/kb-v1/adl.zip": {
+   "kind": "direct",
+   "sha256": "9b3f56fc661047d6eca5b9ae592dc5228bace3d5fb78c85d690e2974a1fa4b8a",
+   "size": 36270732,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/039e07ee-b9ba-48f8-8ff5-dee1acefdfc9/content"
+  },
+  "raw/kb-v1/debates-19381F-v05.zip.zst": {
+   "kind": "assembled",
+   "sha256": "3fcde69ae07588f779aa16f88044d842c15c3f0225ea9deb896b50b41b7412f9",
+   "size": 12261213
+  },
+  "raw/kb-v1/debates-19451F-v04.zip.zst": {
+   "kind": "assembled",
+   "sha256": "7f2fe14ca6761f595f504bf71ec7c8a6c74b8620205101379651f5edbcc63eac",
+   "size": 21787763
+  },
+  "raw/kb-v1/debates-19451F.zip.zst": {
+   "kind": "assembled",
+   "sha256": "7c025ba0e27811c83cdb39cc6ffbcc573bd234ecb600ae7e492b085630f5ede7",
+   "size": 1559841
+  },
+  "raw/kb-v1/dod.zip": {
+   "kind": "direct",
+   "sha256": "f484e36d39ea29237673a34d033453ee8afdc850debad6433dbe0a8c9c3dd5f1",
+   "size": 2237858863,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/987ca626-6a0b-4538-99a1-a3c504923dd2/content"
+  },
+  "raw/kb-v1/eno.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "29ac4b38adc13e427fd8cf40e890e2cda0bb81be77f1d1598652c7dc9b0b914f",
+   "size": 912942969,
+   "url": "https://huggingface.co/datasets/JohanHeinsen/ENO/resolve/d719223e4be3012fedcc33f6c075e58ad02107b7/ENO.csv"
+  },
+  "raw/kb-v1/historical-danish-handwriting.parquet": {
+   "kind": "assembled",
+   "sha256": "35b0ecccfe7887b227651f2eb6aff31b68ec53041863a9bee066ead4bf5b0de9",
+   "size": 7354723
+  },
+  "raw/kb-v1/letters.zip": {
+   "kind": "direct",
+   "sha256": "c63fdd4299403b92d685e10becfe880e0606aaccfd50dbad180673039fc8ecf3",
+   "size": 50037428,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/15559883-a390-4ee2-8af2-4124948f7585/content"
+  },
+  "raw/kb-v1/memo.zip": {
+   "kind": "assembled",
+   "sha256": "293590134c1c4aff106a3a031fbd6c4c0c1f466800e0e20f13e66237454478f0",
+   "size": 125176716,
+   "url": "https://huggingface.co/datasets/MiMe-MeMo/Corpus-v1.1/tree/7205897f1f3ee65e296072f3e96d49488e54e8ce"
+  },
+  "raw/kb-v1/newspapers-1850.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "2f9e07cf75bd6f3fb4a1bed49d36ed9c9401f065652067cc621e0267e89a6bef",
+   "size": 46114312,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/93e75aed-2b13-4ee1-bf0b-56cea2a2ec45/content"
+  },
+  "raw/kb-v1/newspapers-1851.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "9116392253ab3b04d2d74fdb4b483bbee1e94d1405a81760d188cdb6ee54c7c1",
+   "size": 48116952,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/93e8eaed-7f03-4fc2-ae22-1945ac208f79/content"
+  },
+  "raw/kb-v1/newspapers-1852.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "f47bffa25019f35e74c15acf89aec95301799131e7362b3f8f76e86327ff9233",
+   "size": 49173111,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/1ab62d86-ec29-4106-a82d-d2a6e09cd0cf/content"
+  },
+  "raw/kb-v1/newspapers-1853.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "8df482ec406251b42079e4f4869f3215610541780f23c63767d482eccbe1effa",
+   "size": 48942350,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/f6543ed8-d4ba-40fe-99a8-ba26a5390924/content"
+  },
+  "raw/kb-v1/newspapers-1854.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "6c12df187f60122a079d79f3d8fe482d9e4111f4fef1c4d7be02ff233f510791",
+   "size": 47146271,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/ff80d87f-bbce-4dc9-acc9-8ca9093aac0a/content"
+  },
+  "raw/kb-v1/newspapers-1855.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "8669ad18eb06e4c6c175d0588e7ad21c23addeda97d83b232e4e2dd2e1ea1df4",
+   "size": 50059244,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/76b8aba6-7d13-456e-867e-66b9489b0ff7/content"
+  },
+  "raw/kb-v1/newspapers-1856.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "f65c3410032bcfac600da4b3c058e0cce489a2f4a5c23e9689758d64a998cdc3",
+   "size": 48634455,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/49614abc-04c1-443e-ac15-cdf46ed714e1/content"
+  },
+  "raw/kb-v1/newspapers-1857.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "be99ab8dd9e100d4fbd70cd0b3dc1081e30157558abbe7dca16ac611c1646288",
+   "size": 54650029,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/8b4bfe98-c5dd-45f1-805e-9cff4f228f2a/content"
+  },
+  "raw/kb-v1/newspapers-1858.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "b35e10f1684aa4019f4b8957fcc9eac5cd3c412c2e2baed72df45dd09ca4305a",
+   "size": 59780390,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/5c58a354-fc81-4edd-87f0-99cd4aa958d5/content"
+  },
+  "raw/kb-v1/newspapers-1859.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "8a6e153d07394906f455ea2c8f5bb228edf2e79e15a2ee980fbe22f5033a6409",
+   "size": 58946709,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/a968fc5d-d1fd-463d-bdfd-6b191db2e5ee/content"
+  },
+  "raw/kb-v1/newspapers-1860.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "5278b65738f77aeb0baa3a4dfc57b45bfda946a344eef72fcc2984d0e22047a2",
+   "size": 64596319,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/be23c091-db69-4ef7-bc2f-c84e1f7cb680/content"
+  },
+  "raw/kb-v1/newspapers-1861.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "5e4256d98fee7db6e72907c929b6708bedb6897c2029a0c2066e013260238e16",
+   "size": 67743560,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/958111bf-ba56-4981-b9a1-d47a09dac735/content"
+  },
+  "raw/kb-v1/newspapers-1862.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "87b81a1101c2ff99aaeab8c2a981b32abca2e3e89c3903a17d769b5df8ed8088",
+   "size": 72055322,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/7f031de0-04aa-43f1-8191-621fecb7b23d/content"
+  },
+  "raw/kb-v1/newspapers-1863.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "e16263abe4932ec462e3dc1c2edcdc58ce30fb542a9ef747bd98ddd33d725b90",
+   "size": 72963942,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/4cc9d508-d2e9-47c3-a685-1cfa354e981b/content"
+  },
+  "raw/kb-v1/newspapers-1864.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "13ee3444060f22079c7c5872731aca5100b1d3270de17656fb90e388831021c0",
+   "size": 74015467,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/5cf5058a-51aa-405b-a26a-8a38e242f2aa/content"
+  },
+  "raw/kb-v1/newspapers-1865.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "f4f8b639451b900509fe3a65662254f0ffd404c345ba8e5a359813cb6884c590",
+   "size": 72504218,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/497cd229-0d50-4838-a3e9-30e3a8d064c4/content"
+  },
+  "raw/kb-v1/newspapers-1866.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "c0065782fb7016846453c0207e4a4ca7b9df3e868bcf6663c239b9f945591804",
+   "size": 84951331,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/70d9b6cf-e1cf-4b28-b0e0-f3a5c1f858e0/content"
+  },
+  "raw/kb-v1/newspapers-1867.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "79a4a1a72b1af8e321998d7632b29887daeeb3a36a11f20158e46782f11b6cce",
+   "size": 87937233,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/b590e45e-db34-4500-a822-9f01a8449489/content"
+  },
+  "raw/kb-v1/newspapers-1868.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "3f77b49c02afd4f528541b1faab8f2f010c428a0d38e39fa33c5a4713a89085d",
+   "size": 86434714,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/8ceca4de-f017-4edb-8c92-dd384f62b184/content"
+  },
+  "raw/kb-v1/newspapers-1869.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "8147b6b7e1679ac177ba04b1b083d6502cbc0df933797348a4c3dc09455c82ab",
+   "size": 90309975,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/ed84d8c5-f03d-4cc6-b19f-b0f8c0cedeb3/content"
+  },
+  "raw/kb-v1/newspapers-1870.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "5469946e2a2664f941e5b2f4a03d69ce33e6691879c7e1951c972dca917ac866",
+   "size": 89208187,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/a9a4a35e-b5af-4e20-bca8-9b1a7e035c65/content"
+  },
+  "raw/kb-v1/newspapers-1871.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "a7bd2323f9f85bdf236c539e31c0bfc505bac85f471cb3d3ce41c2bed580f389",
+   "size": 88701372,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/f6ff9fe7-d3a5-4f58-9722-5544b38f3afd/content"
+  },
+  "raw/kb-v1/newspapers-1872.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "e9e051db989b90b28f189bc350acb723099c086308c2745808e3f5d1a04e5035",
+   "size": 99041224,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/e0e27565-408f-467b-b8bf-23b31afb6f38/content"
+  },
+  "raw/kb-v1/newspapers-1873.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "906ec9cf80e8af72023fa458dd07f3bd86047233a1db7214e3023737848fe7a0",
+   "size": 106889638,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/086320c0-44aa-4030-8b94-1fbe0f27f193/content"
+  },
+  "raw/kb-v1/newspapers-1874.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "9c78752950972bd26e3014c4e50561cca1295a07551cac7c0f228ae61a1103ac",
+   "size": 114751510,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/3282ae9c-298d-438a-a283-78c62272c18c/content"
+  },
+  "raw/kb-v1/newspapers-1875.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "ce1643514dd1e888f553630894965d0dd98db477aea17518733a8c5d094955d0",
+   "size": 127292975,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/aeb33f56-38eb-4264-bd07-b301ad5352ad/content"
+  },
+  "raw/kb-v1/newspapers-1876.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "63d9b805ee925e803cbbb481371939bcec8b137d4765866a5a8f16223598e557",
+   "size": 136393821,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/63ba0116-6d1f-4df2-b93c-21e95dd34818/content"
+  },
+  "raw/kb-v1/newspapers-1877.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "f0d3227cc5e1fca8f60aa0c4658a749c72f93a2ae131f0747d4f23be9007fc45",
+   "size": 146050422,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/1aafb8f1-184c-4d94-aa10-73e8f6d88851/content"
+  },
+  "raw/kb-v1/newspapers-1878.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "6e23cd2c861d999baa40b9c743b51cecfb9203b98bdf3a7d9bf51fda91f9e748",
+   "size": 508094442,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/796d8807-4dc2-4ba6-ac44-f75e16b27aea/content"
+  },
+  "raw/kb-v1/newspapers-1879.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "3a26e6b95a7688e35ac008d43778a02bf3249f31dff8114b7664caac8dfc8cae",
+   "size": 523652942,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/32291b6c-0bd5-44fb-98e7-f24b00eb88e0/content"
+  },
+  "raw/kb-v1/newspapers-1880.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "f0bde6116e8700f6f74a94d1c23a22ee9d45cba7561f79c6b397eb7539e7f87f",
+   "size": 564598613,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/0070bbc1-c545-4642-babe-54db34962a80/content"
+  },
+  "raw/kb-v1/newspapers-1881.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "2ef8f2f1c10a2f12e122bbd33d5774977569a9a935e7ae41572200b23c58fee4",
+   "size": 586170393,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/97ac5e63-f65d-48e9-abc6-d448178fda18/content"
+  },
+  "raw/kb-v1/newspapers-1882.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "ce1a054024684abeb5330641fbaeb248f95b004661d070575c78791f418cf60c",
+   "size": 639590784,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/ac747473-ca34-4afb-9a47-32eda27b0640/content"
+  },
+  "raw/kb-v1/newspapers-1883.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "e8aca78d4a856e53ef091b6ab5b6c40d986204c13741a0bf702f6f40cf9ec07d",
+   "size": 707586902,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/317c2a47-fedb-421f-b07e-97f02ef5614a/content"
+  },
+  "raw/kb-v1/parliament-1945-46.parquet": {
+   "kind": "assembled",
+   "sha256": "8ad2e4206e62c61dfedaf26f70762e62301657001e87620b049a1dafd4e9fcf3",
+   "size": 12653017
+  },
+  "raw/kb-v1/tfs.zip": {
+   "kind": "assembled",
+   "sha256": "e6003ac7b43ee1153ccfd9617e1fc48b28d47e92a547b986942ab286488a99d6",
+   "size": 21810963
+  },
+  "raw/laws14/eli.zip": {
+   "kind": "assembled",
+   "sha256": "94f331c5b4c599b85a0c69930148eb917a19facce3b48e3a5218c2650948342d",
+   "size": 1323978
+  },
+  "raw/older09/kb-pre1850.zip": {
+   "kind": "assembled",
+   "sha256": "36c06113aadd392a711a3ad7a2c672d518ba066f98bc7fa3dcdc1a11e8fe728a",
+   "size": 1916889623,
+   "url": "https://loar.kb.dk/handle/1902/157"
+  },
+  "raw/parliament11/sessions.zip.zst": {
+   "kind": "assembled",
+   "sha256": "17bc94b4f9a44ff5541a9d09136c66eae0d9d8b1906ebdf38e4baa9b9823663c",
+   "size": 109650702,
+   "url": "https://www.folketingstidende.dk/da/guide-til-dokumenter/rigsdagens-samlinger"
+  },
+  "raw/parliament12/sessions.zip.zst": {
+   "kind": "assembled",
+   "sha256": "b97fe4f79bd3410bc566d59615559a07295c9f2ced1315682e4937b79a46cdd3",
+   "size": 148106987,
+   "url": "https://www.folketingstidende.dk/da/guide-til-dokumenter/rigsdagens-samlinger"
+  },
+  "raw/press08/newspapers-1884.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "7ac35797e77fb17fd9c17aad008f008c41889b5dabd4f5307af192de32d6bda0",
+   "size": 1198231236,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/d181b23a-fb3d-4b4b-a35d-20702c89c20f/content"
+  },
+  "raw/press08/newspapers-1885.csv.zst": {
+   "kind": "recompressed",
+   "sha256": "d3c7f40e810c7e17f068b98f5b9399b14338f6ec804da8f7783ad7a1549f9a18",
+   "size": 1198155584,
+   "url": "https://loar.kb.dk/server/api/core/bitstreams/a29203fe-6f5f-4845-9512-306b9d7a4483/content"
+  },
+  "raw/prose14/jensen.zip": {
+   "kind": "direct",
+   "sha256": "ff758a17633a4e87b24787121b6621106114b4dd625b68f0ac65995da9917a99",
+   "size": 25848859,
+   "url": "https://repository.clarin.dk/server/api/core/bitstreams/c99f0b01-76bd-43f6-8c21-975fab41b44f/content"
+  },
+  "raw/science11/catalog.json": {
+   "kind": "assembled",
+   "sha256": "5ec181bf8bc7794d93894ae522b1b6ff0bacd993889e3402776034e83183e088",
+   "size": 1677375,
+   "url": "https://archive.org/advancedsearch.php?q=language%3Adan+AND+date%3A%5B1666-01-01+TO+1883-12-31%5D+AND+mediatype%3Atexts&fl%5B%5D=identifier%2Ctitle%2Cdate%2Ccreator%2Clicenseurl%2Crights%2Ccollection%2Clanguage%2Cpublisher%2Caccess-restricted-item%2Cvolume&rows=8000&page=1&output=json&sort%5B%5D=identifier+asc"
+  },
+  "raw/science11/danese_pd_1.parquet": {
+   "kind": "direct",
+   "sha256": "cac64e60c0186e4b73a7a33b20bee0c346a0b5a334410f20f104eceadff99c50",
+   "size": 931504130,
+   "url": "https://huggingface.co/datasets/PleIAs/Danish-PD/resolve/21a73245f38f5af9db853c12aa5231fc3dca80a3/danese_pd_1.parquet"
+  },
+  "raw/science11/danese_pd_2.parquet": {
+   "kind": "direct",
+   "sha256": "f37aa4fcf661ea73a6c6e160a02de950b606d93f9c931bb6d531e8b86629cd8a",
+   "size": 483342006,
+   "url": "https://huggingface.co/datasets/PleIAs/Danish-PD/resolve/21a73245f38f5af9db853c12aa5231fc3dca80a3/danese_pd_2.parquet"
+  },
+  "raw/statistics13/reports.zip": {
+   "kind": "assembled",
+   "sha256": "8a004c20eaa7f0efb32ad0f14fda9e067e943568b231242d6390bf4d225d1082",
+   "size": 475281230,
+   "url": "https://www.dst.dk/da/Statistik/historiske-publikationsserier/ste-1909-1982"
+  },
+  "raw/technical13/books.zip": {
+   "kind": "assembled",
+   "sha256": "70f19cf470993a1a64b8df5297ef53d8b18c5bf89c7049d87578f3ee013662ad",
+   "size": 45339923,
+   "url": "https://archive.org/advancedsearch.php"
+  }
+ }
+}
