@@ -47,7 +47,7 @@ steps = 5888
 rows = 4
 
 [checks]
-eval_every = 512
+eval_every = 368
 samples_every = 1000000
 checkpoint_every = 1024
 heartbeat_seconds = 60

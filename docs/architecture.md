@@ -30,6 +30,7 @@ training loop never imports an adapter.
 | `Provider` | Start, stop and inspect a worker somewhere, and report remaining quota | `mac` (launchd), `kaggle` (Kaggle API), `colab` (one-click notebook), future services |
 | `Board` | Show metrics and samples | `tensorboard` (on the Mac, synced from the RunStore) |
 | `Notifier` | Tell Kasper when something happens | log line, macOS notification; phone push to be chosen |
+| `Objective` | Transform a training batch (inputs, targets, optional loss mask) in NumPy from a checkpointed PCG64 stream; validation never sees it | `next_token`, `input_noise`, `span_corruption` (see [findings/objectives.md](findings/objectives.md)) |
 
 ## Core (pure Python and NumPy, no adapters)
 
