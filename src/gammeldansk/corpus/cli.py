@@ -7,6 +7,7 @@
     gd corpus raw build|verify                      the raw corpus (no filtering)
     gd corpus rebuild --dir D --years A-B --out O   KB Labs months to Parquet
     gd corpus filter kb-csv|kblabs --source S ...   press criteria, language screen
+    gd corpus eno --out F                           ENO issue dates, for --older
     gd corpus dedup --stage DIR ... --out DIR       near-copy rule, release folder
     gd corpus publish DIR --path-in-repo P          a new dataset revision
     gd corpus reproduce                             check the port on a sample
@@ -134,6 +135,7 @@ def _cmd_rebuild(args) -> int:
 
 
 def _cmd_filter(args) -> int:
+    from . import manifest as mf
     from . import release
 
     store = _store()
@@ -148,11 +150,36 @@ def _cmd_filter(args) -> int:
                                          Path(args.out), args.source,
                                          raw_sha256=entry["sha256"])
         else:
-            months = sorted(Path(args.dir).glob("*/*.jsonl.zst"))
+            skip, params = None, {}
+            if args.older:
+                from .filters import overlap
+
+                skip = overlap.older_skip(overlap.load(args.older))
+                params = {"older": mf.describe(Path(args.older))}
+            if args.from_store:
+                params["prefix"] = args.from_store
+                months = release.store_months(store, args.from_store,
+                                              _years(args.years), work / "months")
+            else:
+                months = sorted(Path(args.dir).glob("*/*.jsonl.zst"))
             with store.materialized([adl], work):
                 m = release.stage_kblabs(months, work / adl, Path(args.out),
-                                         args.source)
+                                         args.source, skip=skip, params=params)
     print(json.dumps(m["stats"]["selected"]))
+    return 0
+
+
+def _cmd_eno(args) -> int:
+    from .filters import overlap
+
+    name = "raw/kb-v1/eno.csv.zst"
+    with _work(args) as work:
+        with _store().materialized([name], Path(work)):
+            issues = overlap.eno_issues(Path(work) / name)
+    overlap.save(issues, Path(args.out))
+    print(json.dumps({"codes": len(issues),
+                      "rows": sum(v["rows"] for v in issues.values()),
+                      "undated": sum(v["undated"] for v in issues.values())}))
     return 0
 
 
@@ -230,9 +257,18 @@ def main(argv: list[str] | None = None) -> int:
     fl.add_argument("kind", choices=["kb-csv", "kblabs"])
     fl.add_argument("--year", type=int, help="kb-csv: the kb-v1 year file")
     fl.add_argument("--dir", help="kblabs: fetched months")
+    fl.add_argument("--from-store", help="kblabs: catalog prefix of the months, "
+                    "fetched one year at a time, e.g. sources/kblabs-press-1850-1877")
+    fl.add_argument("--years", help="kblabs --from-store: first-last")
+    fl.add_argument("--older", help="kblabs: ENO issues JSON (gd corpus eno); "
+                    "leaves out issues ENO has and the v0.9 guards")
     fl.add_argument("--source", required=True, help="ID prefix, e.g. early")
     fl.add_argument("--out", required=True)
     fl.add_argument("--work")
+
+    en = sub.add_parser("eno", help="ENO issue dates (metadata only) as JSON")
+    en.add_argument("--out", required=True)
+    en.add_argument("--work")
 
     dd = sub.add_parser("dedup", help="near-copy rule; writes a release folder")
     dd.add_argument("--reference", nargs="*", default=[],
@@ -255,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     handler = {"store": _cmd_store, "raw": _cmd_raw, "fetch": _cmd_fetch,
                "kblabs": _cmd_kblabs, "rebuild": _cmd_rebuild,
-               "filter": _cmd_filter, "dedup": _cmd_dedup,
+               "filter": _cmd_filter, "eno": _cmd_eno, "dedup": _cmd_dedup,
                "publish": _cmd_publish, "reproduce": _cmd_reproduce}[args.step]
     return handler(args)
 

@@ -80,3 +80,33 @@ def test_stages_in_chunks_match_one_python_pass(tmp_path):
     m = release.build([ref], stages, tmp_path / "out", engine="native",
                       work=tmp_path / "w2")
     assert m["outputs"]["kbl.parquet"]["rows"] == 18 and m["stats"]["exact"] == 7
+
+
+def test_store_months_fetches_one_year_at_a_time(tmp_path):
+    from contextlib import contextmanager
+
+    log = []
+
+    class Store:
+        def list(self, prefixes):
+            names = ["p/1849/1849-01.jsonl.zst", "p/1849/1849-01.jsonl.zst.json",
+                     "p/1850/1850-02.jsonl.zst", "p/1851/1851-01.jsonl.zst"]
+            return {n: {} for n in names}
+
+        @contextmanager
+        def materialized(self, names, root):
+            log.append(("fetch", tuple(names)))
+            yield root
+            log.append(("delete", tuple(names)))
+
+    got = []
+    for path in release.store_months(Store(), "p", [1849, 1850, 1852], tmp_path):
+        got.append(path.name)
+        log.append(("read", path.name))
+    assert got == ["1849-01.jsonl.zst", "1850-02.jsonl.zst"]
+    assert log == [("fetch", ("p/1849/1849-01.jsonl.zst",)),
+                   ("read", "1849-01.jsonl.zst"),
+                   ("delete", ("p/1849/1849-01.jsonl.zst",)),
+                   ("fetch", ("p/1850/1850-02.jsonl.zst",)),
+                   ("read", "1850-02.jsonl.zst"),
+                   ("delete", ("p/1850/1850-02.jsonl.zst",))]

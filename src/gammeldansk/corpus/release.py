@@ -70,30 +70,47 @@ def stage_kb_csv(csv_path: Path, adl_zip: Path, year: int, out: Path,
                         {"year": year, "source": source}, inputs, stats)
 
 
-def stage_kblabs(months: list[Path], adl_zip: Path, out: Path, source: str,
-                 url: str = "https://labs.statsbiblioteket.dk/labsapi/") -> dict:
+def stage_kblabs(months, adl_zip: Path, out: Path, source: str,
+                 url: str = "https://labs.statsbiblioteket.dk/labsapi/",
+                 skip=None, params: dict | None = None) -> dict:
     """The same criteria over KB Labs month files (`<year>-<mm>.jsonl.zst`).
 
-    IDs are `<source>:<year>:<mm><record number, 6 digits>:<word>`, stable
-    for a pinned export.
+    `months` may be a lazy iterable, so a caller can fetch and delete one
+    year at a time. IDs are `<source>:<year>:<mm><record number, 6
+    digits>:<word>`, stable for a pinned export. `skip` is passed to
+    `press.select_kblabs`.
     """
     from .sources import kblabs
 
     known = press.lexicon(adl_zip)
     stats: Counter = Counter()
+    inputs = {adl_zip.name: mf.describe(adl_zip)}
 
     def rows():
         for path in months:
             year, month = int(path.name[:4]), int(path.name[5:7])
-            sha = mf.sha256_file(path)
+            inputs[path.name] = mf.describe(path)
+            sha = inputs[path.name]["sha256"]
             numbered = ((month * 1_000_000 + n, d) for n, d in kblabs.read_month(path))
-            for r in press.select_kblabs(numbered, year, known, stats, source):
+            for r in press.select_kblabs(numbered, year, known, stats, source, skip):
                 yield stage.enrich(r, source, "newspaper", KB_RIGHTS,
                                    f"kblabs/{source}", url, sha)
 
-    inputs = {p.name: mf.describe(p) for p in months}
-    inputs[adl_zip.name] = mf.describe(adl_zip)
-    return _write_stage(rows(), out, "stage-kblabs", {"source": source}, inputs, stats)
+    params = {"source": source, **(params or {})}
+    return _write_stage(rows(), out, "stage-kblabs", params, inputs, stats)
+
+
+def store_months(store, prefix: str, years: list[int], work: Path):
+    """Month files under `prefix` for `years`, fetched one year at a time
+    into `work` and deleted after use."""
+    names = sorted(n for n in store.list([prefix]) if n.endswith(".jsonl.zst"))
+    for year in years:
+        batch = [n for n in names if n.split("/")[-2] == str(year)]
+        if not batch:
+            continue
+        with store.materialized(batch, work):
+            for name in batch:
+                yield Path(work) / name
 
 
 def _texts(path) -> Iterator[tuple[str, str, int, int]]:

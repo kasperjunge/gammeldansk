@@ -139,3 +139,53 @@ def test_stage_enrich_and_write(tmp_path):
         stage.enrich(dict(row, text="kort tekst"), "early", "n", "r", "m", "u", "s")
     with pytest.raises(ValueError):
         stage.enrich(dict(row, id="press:1"), "early", "n", "r", "m", "u", "s")
+
+
+def test_select_kblabs_skip_counts_words_and_keeps_numbers(known):
+    issue = issue_not_reserved()
+    doc = {"recordID": RECORD, "timestamp": f"{issue.split()[1]}T00:00:00Z",
+           "editionId": issue, "newspaper_page": 3, "fulltext_org": DANISH}
+    stats = Counter()
+    skip = lambda d: "eno" if d is first else None  # noqa: E731
+    first = dict(doc)
+    rows = list(press.select_kblabs([(1, first), (2, doc)], 1850, known, stats,
+                                    "older", skip))
+    assert {r["id"].split(":")[2] for r in rows} == {"2"}
+    assert stats["eno_words"] == len(DANISH.split())
+    assert stats["raw_rows"] == 2
+
+
+def test_overlap_eno_issues_and_older_skip(tmp_path):
+    from gammeldansk.corpus.filters import overlap
+
+    rows = [["text", "date", "id", "pwa", "newspaper"],
+            ["x", "1800-01-02", "berlingske_1800-01-02_p1_s1", "0.9", "B"],
+            ["x", "1680-03-01", "danske_mercurius_1680-03-01_p1", "0.9", "M"],
+            ["x", "", "corsaren_p1", "0.9", "C"],
+            ["x", "1810-05", "viborg_1810-05_p1", "0.9", "V"],
+            ["x", "1810-07-01", "viborg_1810-07-01_p1", "0.9", "V"]]
+    buf = io.StringIO()
+    import csv
+
+    csv.writer(buf).writerows(rows)
+    path = tmp_path / "eno.csv.zst"
+    path.write_bytes(zstandard.ZstdCompressor().compress(buf.getvalue().encode()))
+    issues = overlap.eno_issues(path)
+    assert issues["berlingske"]["dates"] == ["1800-01-02"]
+    assert issues["corsaren"]["dates"] == [] and issues["corsaren"]["undated"] == 1
+    overlap.save(issues, tmp_path / "eno.json")
+    skip = overlap.older_skip(overlap.load(tmp_path / "eno.json"))
+
+    def doc(edition):
+        return {"editionId": edition}
+
+    assert skip(doc("berlingsketidende 1800-01-02 001")) == "eno"
+    assert skip(doc("berlingsketidende 1800-01-03 001")) is None
+    assert skip(doc("dendanskemercurius1666 1680-03-15 001")) == "eno"
+    assert skip(doc("corsaren1840 1841-01-01 001")) == "eno"
+    assert skip(doc("viborgstiftstidende 1810-05-07 001")) == "eno"
+    assert skip(doc("viborgstiftstidende 1810-06-07 001")) is None
+    assert skip(doc("dagen1803 1837-07-13 001")) == "sampled"
+    assert skip(doc("forposten1827 1830-01-01 001")) == "supplement"
+    assert skip(doc("stcroixavisdvi 1830-01-01 001")) == "separate_title"
+    assert skip(doc("dagen1803 1830-01-01 001")) is None

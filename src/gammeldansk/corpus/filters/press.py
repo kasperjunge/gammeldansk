@@ -215,13 +215,22 @@ def kblabs_text(fulltext: str | None) -> str:
 
 
 def select_kblabs(docs: Iterable[dict], year: int, known, stats: Counter,
-                  source: str) -> Iterator[dict]:
+                  source: str, skip=None) -> Iterator[dict]:
     """The same criteria over KB Labs export records (one JSON object each).
 
     IDs use the record's position in its month file, so they are stable
-    for a pinned export. `docs` yields (number, doc) pairs.
+    for a pinned export. `docs` yields (number, doc) pairs. `skip(doc)`
+    may return a reason to leave a whole record out (see `overlap`); its
+    words count as `<reason>_words`.
     """
     for number, doc in docs:
+        reason = skip(doc) if skip else None
+        if reason:
+            size = len(kblabs_text(doc.get("fulltext_org")).replace(r"\n", " ").split())
+            stats["raw_words"] += size
+            stats["raw_rows"] += 1
+            stats[reason + "_words"] += size
+            continue
         yield from select_row(
             source, year, number, doc["recordID"], doc.get("timestamp", ""),
             doc.get("editionId", ""), str(doc.get("newspaper_page", "")),
