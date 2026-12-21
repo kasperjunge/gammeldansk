@@ -188,3 +188,20 @@ def test_train_subset_picks_groups_and_keeps_old_hash():
                                                               "train": ["x#0"]}]}})
     assert sub.data.genres[0].train == ("x#0",)
     assert plain.recipe_hash() != sub.recipe_hash()
+
+
+def test_repeat_noise_switch_from_the_findings_doc(tmp_path):
+    """The documented switch: 3% input noise on repeated passes only."""
+    p = tmp_path / "run.toml"
+    p.write_text('name = "x"\n\n[[objectives]]\nkind = "input_noise"\n'
+                 'rate = 0.03\nfrom_pass = 2\n')
+    c = config.load(p)
+    s = build(c.objectives, VOCAB, c.seed, 100)
+    r = rows(400, 512)
+    passes = np.where(np.arange(400) % 2 == 0, 1, 2)
+    out = s.apply(r, passes, 0)
+    changed = out.inputs != r[:, :-1]
+    assert not changed[passes == 1].any()
+    assert 0.025 < changed[passes == 2][r[passes == 2, :-1] != EOS].mean() < 0.035
+    assert np.array_equal(out.targets, r[:, 1:])
+    assert config.from_dict({"name": "x"}).objectives == ()  # off by default

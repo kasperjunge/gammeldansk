@@ -78,3 +78,10 @@ shards = ["8/debates", "11/parliament", "12/parliament", "14/chamber", "7/debate
 name = "misc"
 weight = 1
 shards = ["14/biography", "13/technical", "13/statistics", "7/statistics", "13/journals", "7/letters", "6/baseline", "7/journals", "11/science"]
+
+# Off by default. To add 3% input noise on repeated passes only (rows whose
+# genre is on pass 2 or later), uncomment. See docs/findings/objectives.md.
+# [[objectives]]
+# kind = "input_noise"
+# rate = 0.03
+# from_pass = 2
