@@ -1,4 +1,4 @@
-"""Choose a backend adapter by name. Only cli.py and tests import this."""
+"""Choose a backend adapter by name. Only cli/ and tests import this."""
 
 from __future__ import annotations
 

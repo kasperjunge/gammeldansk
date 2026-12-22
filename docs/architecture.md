@@ -166,8 +166,8 @@ src/gammeldansk/
   objectives.py  objective adapters (input noise, span corruption)
   launchd.py  LaunchAgent plists and install, shared by every Mac job
   corpus/     sources, build, passages, dedup, publish
-  cli.py      gd worker | experiment | board | mac | kaggle | colab | orchestrate
-              | status | export | release | eval | corpus
+  cli/        gd: one module per command group, adapters wired here
+              (training, orchestration, views, checkpoints; corpus has its own)
 configs/      runs and experiments (see configs/README.md)
 notebooks/    the Colab worker notebook
 docs/         requirements, architecture, findings, runbooks
@@ -178,7 +178,7 @@ tests/
 
 - `core` imports nothing else from the package.
 - `train` imports `core` and the ports, never an adapter.
-- Adapters are chosen in `cli.py`.
+- Adapters are chosen in `cli/`.
 
 ## Build order
 

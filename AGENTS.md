@@ -11,7 +11,7 @@ Read [docs/requirements.md](docs/requirements.md) and
 
 - English everywhere: code, docs, commits.
 - Ports and adapters: the training loop never imports an adapter.
-  Adapters are wired in `cli.py`.
+  Adapters are wired in `cli/`.
 - Run state lives on Hugging Face. Local files are caches with a
   cleanup rule. The Mac mini is disk constrained: never leave more
   than one checkpoint locally, and delete it after a verified upload.

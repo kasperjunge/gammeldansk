@@ -88,3 +88,20 @@ def install(spec: dict[str, Any], agents_dir: str | Path = AGENTS) -> Path:
     path = write(spec, agents_dir)
     bootstrap(path)
     return path
+
+
+def list_jobs(prefix: str = "tech.gammeldansk.") -> list[dict]:
+    """Loaded jobs whose label starts with prefix: label, pid, last exit."""
+    try:
+        out = subprocess.run(["launchctl", "list"], capture_output=True, text=True,
+                             timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    jobs = []
+    for line in out.splitlines():
+        pid, code, label = (line.split("\t") + ["", "", ""])[:3]
+        if label.startswith(prefix):
+            exit_code = int(code) if code.lstrip("-").isdigit() else None
+            jobs.append({"label": label, "pid": int(pid) if pid.isdigit() else None,
+                         "last_exit": exit_code})
+    return sorted(jobs, key=lambda j: j["label"])

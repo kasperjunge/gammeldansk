@@ -6,7 +6,8 @@ compute.colab (one-click notebook). A provider only gets
 except for the name it reports.
 
 Adding a provider: write one adapter with these four methods, register it
-in cli.providers(), and add its name to [providers] order in the config.
+in providers() in cli/common.py, and add its name to [providers] order in
+the config.
 """
 
 from __future__ import annotations

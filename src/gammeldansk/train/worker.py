@@ -11,7 +11,7 @@ During evaluation and checkpoint uploads a thread keeps heartbeating, so
 a long upload does not outlive the lease. If the lease is lost anyway
 (a fenced write raises LeaseLost), the worker stops without writing.
 
-Only ports are imported here. cli.py wires the adapters.
+Only ports are imported here. cli/ wires the adapters.
 """
 
 from __future__ import annotations

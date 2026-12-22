@@ -19,7 +19,7 @@ Kaggle and Colab run the same bootstrap.
    `stop(run)`, `status(run)` and `quota_seconds()` (see
    `compute/port.py`). `start` returns a dict; a manual provider returns
    `{"link": ...}` and sets `manual = True`.
-2. Register it in `cli.providers()`, add a code in
+2. Register it in `providers()` in `cli/common.py`, add a code in
    `monitor/port.PROVIDER_CODES` for the board, and add its module to the
    adapter list in `tests/test_dependency_rule.py`.
 3. Add its name to `[providers] order` in the run config.

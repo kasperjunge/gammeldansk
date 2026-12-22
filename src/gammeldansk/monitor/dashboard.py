@@ -6,8 +6,8 @@ the server answers only the owner's login (GD_LOGIN) and refuses to start
 without one.
 
 The page reads /api/status. A thread refreshes it every `refresh_seconds`
-by calling `collect`, which cli.py wires to `gd status` for each run, the
-Mac's health and the recent notifications. The server itself only reads:
+by calling `collect`, which cli/views.py wires to `gd status` for each
+run, the Mac's health and the recent notifications. The server itself only reads:
 it starts, stops or writes nothing.
 
 Routes:
@@ -83,6 +83,27 @@ class Snapshots:
         t = threading.Thread(target=self.run, name="dashboard-collect", daemon=True)
         t.start()
         return t
+
+
+def tail_notes(paths: dict[str, Path], n: int = 6) -> dict[str, list[dict]]:
+    """The last n notifications in each log ({source: path}), newest last."""
+    out = {}
+    for source, path in paths.items():
+        notes = []
+        if not path.exists():
+            continue
+        with open(path, "rb") as f:
+            f.seek(max(path.stat().st_size - 65536, 0))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(row, dict) and "notify" in row:
+                notes.append(row)
+        out[source] = notes[-n:]
+    return out
 
 
 def page() -> bytes:
