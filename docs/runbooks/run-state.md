@@ -116,6 +116,23 @@ Local disk: a worker holds at most one checkpoint. A resume downloads to
 - Tailscale serve maps `https://kaspers-mac-mini.tail3c80d1.ts.net:8445`
   to `127.0.0.1:6006`. That mapping is unchanged.
 
+## Dashboard
+
+- `uv run gd dashboard serve` serves one status page on 127.0.0.1:6007:
+  per run the verdict, the provider that trains, progress and time left,
+  validation bits per byte and loss, speed, checkpoint, heartbeat,
+  providers, recent notifications and copyable commands; for the Mac its
+  free disk, memory pressure, thermal state, swap, GPU, local checkpoint
+  files and `tech.gammeldansk.*` launchd jobs.
+- It runs `gd status` for every `Juunge/gd-run-*` repo (minus the board's
+  `.hidden`) every 60 s (`--refresh`). It only reads: it starts, stops
+  or writes nothing. `gd dashboard once` prints the same data as JSON.
+- Same owner check as the board: only `GD_LOGIN` gets in.
+- launchd: `GD_LOGIN=<login> uv run gd dashboard install` writes
+  `tech.gammeldansk.dashboard` (KeepAlive). Logs: `runs/dashboard/`.
+- Tailscale serve maps `https://kaspers-mac-mini.tail3c80d1.ts.net:8446`
+  to `127.0.0.1:6007`. The page links to the board on port 8445.
+
 The old job `dk.gammeldansk.tensorboard` (homerepo
 `gd_tensorboard.py`) was unloaded and its plist deleted on 2026-12-21.
 The URL answered 200 with the new server, and 403 without the header or

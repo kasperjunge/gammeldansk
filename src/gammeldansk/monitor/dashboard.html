@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gammeldansk runs</title>
+<style>
+:root {
+  --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e3e1db;
+  --ok: #1f7a4d; --ok-bg: #e3f3ea; --warn: #9a5b00; --warn-bg: #fbefd9;
+  --bad: #b3261e; --bad-bg: #fbe4e2; --idle: #4f5b6b; --idle-bg: #e8ecf1;
+  --accent: #2f5d9e; --chart: #2f5d9e; --chart2: #a3a19a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514; --card: #1f1f1d; --ink: #ecebe7; --muted: #9b9a95; --line: #33322f;
+    --ok: #6fd19e; --ok-bg: #173526; --warn: #f0b860; --warn-bg: #3a2c12;
+    --bad: #f28b82; --bad-bg: #3d1c1a; --idle: #a9b6c8; --idle-bg: #262c35;
+    --accent: #8fb4ec; --chart: #8fb4ec; --chart2: #5e5d58;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  justify-content: space-between; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer;
+  display: inline-block; }
+.btn:hover { border-color: var(--accent); text-decoration: none; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px; margin-bottom: 16px; }
+.badge { border-radius: 999px; padding: 2px 10px; font-weight: 600; font-size: 12px;
+  text-transform: uppercase; letter-spacing: .03em; }
+.ok { color: var(--ok); background: var(--ok-bg); }
+.warn { color: var(--warn); background: var(--warn-bg); }
+.bad { color: var(--bad); background: var(--bad-bg); }
+.idle { color: var(--idle); background: var(--idle-bg); }
+.hero { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline;
+  margin: 12px 0 4px; }
+.hero .big { font-size: 28px; font-weight: 700; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden;
+  margin: 8px 0 4px; }
+.bar > div { height: 100%; background: var(--accent); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px; margin-top: 12px; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 12px; color: var(--muted); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px; }
+.chart svg { width: 100%; height: 120px; display: block; }
+table { border-collapse: collapse; width: 100%; }
+td, th { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line);
+  vertical-align: top; }
+th { font-size: 12px; color: var(--muted); font-weight: 600; }
+code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cmd { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+.cmd code { flex: 1; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 8px; overflow-x: auto; white-space: nowrap; }
+.notes { margin: 0; padding: 0; list-style: none; }
+.notes li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.alert { border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 0 24px; }
+.wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Gammeldansk runs</h1>
+      <div class="muted" id="updated">Loading…</div>
+    </div>
+    <div class="row">
+      <a class="btn" id="tb" target="_blank" rel="noopener">TensorBoard</a>
+      <a class="btn" id="colab" target="_blank" rel="noopener">Colab notebook</a>
+      <button class="btn" id="refresh">Refresh now</button>
+    </div>
+  </header>
+  <div id="alerts"></div>
+  <div id="runs"></div>
+  <div id="host"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const TB = `https://${location.hostname}:8445/`;
+$("tb").href = TB;
+
+function dur(s) {
+  if (s == null || isNaN(s)) return "–";
+  const neg = s < 0; s = Math.abs(s);
+  let out;
+  if (s < 90) out = `${Math.round(s)} s`;
+  else if (s < 5400) out = `${Math.round(s / 60)} min`;
+  else if (s < 172800) out = `${(s / 3600).toFixed(1)} h`;
+  else out = `${(s / 86400).toFixed(1)} d`;
+  return neg ? `-${out}` : out;
+}
+const num = (x, d = 0) => x == null ? "–" : Number(x).toLocaleString("en-US",
+  {maximumFractionDigits: d, minimumFractionDigits: d});
+const big = (x) => x == null ? "–" : x >= 1e9 ? `${(x / 1e9).toFixed(2)} B`
+  : x >= 1e6 ? `${(x / 1e6).toFixed(1)} M` : num(x);
+
+const VERDICT = {healthy: "ok", done: "ok", starting: "warn", stalled: "warn",
+  lost: "bad", "needs-action": "bad", unknown: "idle"};
+
+function stat(k, v, s) {
+  return `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${v}</div>` +
+    (s ? `<div class="s">${s}</div>` : "") + `</div>`;
+}
+
+function chart(title, series, color, digits) {
+  if (!series || series.length < 2) {
+    return `<div class="chart"><h3>${esc(title)}</h3><div class="muted">Not enough points yet</div></div>`;
+  }
+  const W = 400, H = 120, P = 4;
+  const xs = series.map((p) => p[0]), ys = series.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = (x) => P + (W - 2 * P) * (x - x0) / ((x1 - x0) || 1);
+  const sy = (y) => H - P - (H - 2 * P) * (y - y0) / ((y1 - y0) || 1);
+  const pts = series.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(" ");
+  const dots = series.length <= 40 ? series.map(([x, y]) =>
+    `<circle cx="${sx(x).toFixed(1)}" cy="${sy(y).toFixed(1)}" r="2.5" fill="${color}"/>`).join("") : "";
+  const last = ys[ys.length - 1];
+  return `<div class="chart"><h3>${esc(title)} · ${num(last, digits)}</h3>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(title)}">
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8"
+        vector-effect="non-scaling-stroke"/>${dots}</svg>
+    <div class="row muted" style="justify-content:space-between;font-size:12px">
+      <span>step ${num(x0)}</span><span>min ${num(y0, digits)} · max ${num(y1, digits)}</span>
+      <span>step ${num(x1)}</span></div></div>`;
+}
+
+function providers(r) {
+  if (!r.providers) return "";
+  const rows = Object.entries(r.providers).map(([name, p]) => {
+    const quota = typeof p.quota === "number" ? `${num(p.quota, 1)} h` : esc(p.quota);
+    const holds = r.lease && r.lease.provider === name;
+    const avail = holds ? `<span class="badge ok">training</span>`
+      : p.available ? `<span class="badge idle">available</span>`
+      : `<span class="muted">${esc(p.why_not)}</span>`;
+    return `<tr><td><b>${esc(name)}</b>${name === r.next_provider ? ` <span class="muted">(next)</span>` : ""}</td>
+      <td>${esc(p.state)}</td><td>${quota}</td><td>${avail}</td></tr>`;
+  }).join("");
+  return `<h3>Providers</h3><div class="wrap"><table><tr><th>Provider</th><th>State</th>
+    <th>Quota</th><th>Available</th></tr>${rows}</table></div>`;
+}
+
+function notes(r) {
+  const groups = Object.entries(r.notes || {}).filter(([, n]) => n.length);
+  if (!groups.length) return "";
+  return groups.map(([src, list]) => `<div><h3>Recent ${esc(src)} notifications</h3>
+    <ul class="notes">${list.slice().reverse().map((n) =>
+      `<li><span class="muted">${n.time ? new Date(n.time * 1000).toLocaleString() + " · " : ""}${esc(n.notify)}</span>
+       ${esc(String(n.message).replace(`${r.run}: `, ""))}</li>`).join("")}</ul></div>`).join("");
+}
+
+function commands(r) {
+  const cfg = r.config || r.run;
+  const cmds = [
+    [`uv run gd status --run ${r.run}`, "Status in the terminal"],
+    [`uv run gd colab --run ${cfg}`, "Prepare a Colab session"],
+    [`uv run gd mac start --run ${cfg}`, "Start on the Mac (only when available)"],
+    [`uv run gd eval --run ${r.run}`, "Checkpoint eval on CPU"],
+  ];
+  return `<h3>Commands</h3>` + cmds.map(([c, label]) =>
+    `<div class="cmd" title="${esc(label)}"><code>${esc(c)}</code>
+     <button class="btn copy" data-cmd="${esc(c)}">Copy</button></div>`).join("");
+}
+
+function runCard(r, age) {
+  const kind = VERDICT[r.verdict] || "idle";
+  const lease = r.lease;
+  const provider = lease && lease.alive ? lease.provider : null;
+  const head = `<div class="row" style="justify-content:space-between">
+    <div class="row"><h2>${esc(r.run)}</h2><span class="badge ${kind}">${esc(r.verdict)}</span></div>
+    <div class="row">
+      <a class="btn" target="_blank" rel="noopener" href="${TB}#timeseries&runFilter=${encodeURIComponent(r.run)}">TensorBoard</a>
+      ${r.repo && r.repo.includes("/") ? `<a class="btn" target="_blank" rel="noopener" href="https://huggingface.co/${esc(r.repo)}">HF repo</a>` : ""}
+    </div></div>
+    <div class="muted">${esc(r.reason)}</div>`;
+  if (r.steps_total == null) return `<section class="card">${head}</section>`;
+  const pct = 100 * (r.progress || 0);
+  const hero = `<div class="hero">
+    <div><div class="muted">Training on</div><div class="big">${provider ? esc(provider) : "nothing"}</div></div>
+    <div><div class="muted">Step</div><div class="big">${num(r.step)} <span class="muted" style="font-size:16px">/ ${num(r.steps_total)}</span></div></div>
+    <div><div class="muted">Done</div><div class="big">${num(pct, 1)}%</div></div>
+    </div>
+    <div class="bar"><div style="width:${Math.min(pct, 100).toFixed(2)}%"></div></div>
+    <div class="muted">${big(r.targets)} of ${big(r.targets_total)} tokens
+      ${r.eta_s != null && r.verdict === "healthy" ? ` · about ${dur(r.eta_s)} left at this speed` : ""}</div>`;
+  const ck = r.checkpoint || {};
+  const v = r.val_loss || {};
+  const stats = `<div class="grid">
+    ${stat("Validation bits per byte", num(v.bpb, 4), v.step != null ? `step ${num(v.step)}` : "")}
+    ${stat("Validation loss", num(v.value, 4), "")}
+    ${stat("Speed", r.tokens_per_s ? `${num(r.tokens_per_s)} tok/s` : "–",
+      r.metrics_age_s != null ? `last row ${dur(r.metrics_age_s + age)} ago` : "")}
+    ${stat("Checkpoint", ck.step != null ? `step ${num(ck.step)}` : "–",
+      ck.age_s != null ? `${dur(ck.age_s + age)} ago${ck.provider ? " on " + esc(ck.provider) : ""}` : "")}
+    ${stat("Heartbeat", lease ? `${dur(lease.heartbeat_age_s + age)} ago` : "–",
+      lease ? `lease ${lease.alive ? "expires in " + dur(lease.expires_in_s - age) : "expired"}` +
+        (lease.yield_to ? ` · yield to ${esc(lease.yield_to)}` : "") : "no lease")}
+    ${r.deadline ? stat("Cloud deadline", dur(r.deadline.in_s - age), esc(r.deadline.provider)) : ""}
+    ${r.session ? stat("Last cloud session", esc(r.session.provider),
+      `${esc(r.session.state)}${r.session.rc != null ? " rc " + esc(r.session.rc) : ""} · ${dur(r.session.age_s + age)} ago`) : ""}
+    </div>`;
+  const h = r.history || {};
+  const charts = `<div class="charts">
+    ${chart("Validation bits per byte (recent)", h.val_bpb, "var(--chart)", 4)}
+    ${chart("Training loss (recent)", h.train_loss, "var(--chart)", 3)}</div>`;
+  const warn = (r.warnings || []).map((w) =>
+    `<div class="alert warn">${esc(w)}</div>`).join("");
+  const orch = r.orchestrator
+    ? `<div class="muted" style="margin-top:8px">Orchestrator: running` +
+      (r.orchestrator.blocked.length ? `, blocked: ${esc(r.orchestrator.blocked.join(", "))}` : "") +
+      (r.orchestrator.pending.length ? `, waiting for: ${esc(r.orchestrator.pending.join(", "))}` : "") + `</div>`
+    : `<div class="muted" style="margin-top:8px">No orchestrator state for this run</div>`;
+  return `<section class="card">${head}${warn}${hero}${stats}${charts}
+    <div class="cols"><div>${providers(r)}${orch}</div><div>${notes(r)}</div></div>
+    ${commands(r)}</section>`;
+}
+
+function hostCard(d) {
+  const h = d.host || {};
+  const level = (x, okv) => x == null ? "idle" : x === okv ? "ok" : "warn";
+  const disk = h.disk_free_gib;
+  const ckpts = d.local_checkpoints || [];
+  const jobs = (d.jobs || []).map((j) => `<tr><td><code>${esc(j.label.replace("tech.gammeldansk.", ""))}</code></td>
+    <td>${j.pid ? `<span class="badge ok">running</span> <span class="muted">pid ${j.pid}</span>`
+      : `<span class="badge ${j.last_exit ? "bad" : "idle"}">stopped</span>`}</td>
+    <td class="muted">${j.last_exit != null ? "last exit " + j.last_exit : ""}</td></tr>`).join("");
+  return `<section class="card"><h2>${esc(h.name || "Mac")}</h2>
+    <div class="grid">
+      ${stat("Free disk", `<span class="badge ${disk == null ? "idle" : disk < 15 ? "bad" : disk < 30 ? "warn" : "ok"}">${num(disk, 1)} GiB</span>`, "")}
+      ${stat("Memory pressure", `<span class="badge ${level(h.memory_pressure, "normal")}">${esc(h.memory_pressure ?? "–")}</span>`,
+        h.memory_used_pct != null ? `${num(h.memory_used_pct)}% used` : "")}
+      ${stat("Thermal", `<span class="badge ${level(h.thermal, "nominal")}">${esc(h.thermal ?? "–")}</span>`, "")}
+      ${stat("Swap", `${num(h.swap_used_gib, 1)} GiB`, "")}
+      ${stat("GPU", h.gpu_pct != null ? `${h.gpu_pct}%` : "–", "")}
+      ${stat("Local checkpoints", `<span class="badge ${ckpts.length > 1 ? "bad" : "ok"}">${ckpts.length}</span>`,
+        ckpts.length > 1 ? "rule: at most one" : "")}
+    </div>
+    ${ckpts.length ? `<h3>Local checkpoint files</h3>` + ckpts.map((c) =>
+      `<div><code>${esc(c.path)}</code> <span class="muted">${num(c.gib, 2)} GiB</span></div>`).join("") : ""}
+    <h3>launchd jobs</h3><div class="wrap"><table>${jobs || `<tr><td class="muted">none</td></tr>`}</table></div>
+  </section>`;
+}
+
+let last = null;
+function render() {
+  if (!last) return;
+  const d = last;
+  const age = d.collected_at ? Date.now() / 1000 - d.collected_at : 0;
+  $("updated").textContent = d.collected_at
+    ? `Status read ${dur(age)} ago (every ${dur(d.refresh_seconds)}, took ${d.collect_seconds} s)`
+    : "Reading status for the first time…";
+  const alerts = [];
+  if (d.error) alerts.push(`<div class="alert bad">Last status read failed: ${esc(d.error)}</div>`);
+  if (d.collected_at && age > 3 * (d.refresh_seconds || 60))
+    alerts.push(`<div class="alert warn">This status is ${dur(age)} old.</div>`);
+  $("alerts").innerHTML = alerts.join("");
+  if (d.colab_notebook) $("colab").href = d.colab_notebook;
+  const runs = (d.runs || []).slice().sort((a, b) =>
+    (b.lease && b.lease.alive ? 1 : 0) - (a.lease && a.lease.alive ? 1 : 0));
+  $("runs").innerHTML = runs.length ? runs.map((r) => runCard(r, age)).join("")
+    : d.collected_at ? `<section class="card muted">No runs on Hugging Face.</section>` : "";
+  $("host").innerHTML = d.host ? hostCard(d) : "";
+}
+
+async function load() {
+  try {
+    const res = await fetch("api/status", {cache: "no-store"});
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    last = await res.json();
+  } catch (e) {
+    $("alerts").innerHTML = `<div class="alert bad">Cannot reach the dashboard: ${esc(e.message)}</div>`;
+    return;
+  }
+  render();
+}
+
+$("refresh").addEventListener("click", async () => {
+  const b = $("refresh");
+  b.disabled = true; b.textContent = "Refreshing…";
+  try { await fetch("api/refresh", {method: "POST"}); } catch (e) {}
+  setTimeout(async () => { await load(); b.disabled = false; b.textContent = "Refresh now"; }, 6000);
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".copy");
+  if (!b) return;
+  navigator.clipboard?.writeText(b.dataset.cmd).then(() => {
+    b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1200);
+  });
+});
+load();
+setInterval(load, 15000);
+setInterval(render, 5000);
+</script>
+</body>
+</html>

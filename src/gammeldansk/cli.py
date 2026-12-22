@@ -10,6 +10,7 @@
     gd colab notebook|publish              regenerate the notebook, update the gist
     gd orchestrate --run <x>               keep the run on the best provider
     gd status --run <x> [--json]           read-only run status for babysitters
+    gd dashboard once|serve|install        status page for every run, over Tailscale
     gd export --run <x> --out <dir>        export the best checkpoint to HF
     gd release --run <x> [--push <repo>]   HF model folder with model card
     gd eval --run <x>                      period prompts and val loss on CPU
@@ -296,38 +297,146 @@ def resolve_config(run: str) -> str:
     raise SystemExit(f"No config for run {run!r}")
 
 
-def _status(args) -> int:
-    from .compute import control
-    from .compute.status import report, text
-    from .core import config
-
-    logging.disable(logging.WARNING)
-    path = resolve_config(args.run)
-    c = config.load(path)
+def _run_report(path: str, runs_dir: str, control: str,
+                stall_seconds: float | None = None, history: bool = False) -> dict:
+    """`gd status` for one run config: read-only."""
     import tempfile
     from types import SimpleNamespace
 
-    tmp = tempfile.TemporaryDirectory(prefix="gd-status-")
-    if c.store.kind == "hf":
-        from .runs.hf_hub import HfHubRunStore
+    from .compute import control as ctl
+    from .compute.status import report
+    from .core import config
 
-        store = HfHubRunStore(c.store_repo, c.name, tmp.name, provider="status",
-                              create=False)
-    else:  # read the files directly; a LocalRunStore would create its folder
-        store = SimpleNamespace(root=Path(args.runs_dir) / c.name)
-    all_providers = providers(c, path, args.runs_dir)
-    hub = c.store.kind == "hf"
-    r = report(
-        c, store,
-        {n: all_providers[n] for n in c.providers.order if n in all_providers},
-        now=time.time(),
-        read_next=(lambda: control.read_next(repo=args.control)) if hub else None,
-        read_session=((lambda p: control.read_session(c.name, p, repo=args.control))
-                      if hub else None),
-        orchestrator_state=Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
-        runs_dir=args.runs_dir, stall_seconds=args.stall_seconds)
-    tmp.cleanup()
+    c = config.load(path)
+    with tempfile.TemporaryDirectory(prefix="gd-status-") as tmp:
+        if c.store.kind == "hf":
+            from .runs.hf_hub import HfHubRunStore
+
+            store = HfHubRunStore(c.store_repo, c.name, tmp, provider="status",
+                                  create=False)
+        else:  # read the files directly; a LocalRunStore would create its folder
+            store = SimpleNamespace(root=Path(runs_dir) / c.name)
+        all_providers = providers(c, path, runs_dir)
+        hub = c.store.kind == "hf"
+        return report(
+            c, store,
+            {n: all_providers[n] for n in c.providers.order if n in all_providers},
+            now=time.time(),
+            read_next=(lambda: ctl.read_next(repo=control)) if hub else None,
+            read_session=((lambda p: ctl.read_session(c.name, p, repo=control))
+                          if hub else None),
+            orchestrator_state=Path(runs_dir) / "orchestrator" / f"{c.name}.json",
+            runs_dir=runs_dir, stall_seconds=stall_seconds, history=history)
+
+
+def _status(args) -> int:
+    from .compute.status import text
+
+    logging.disable(logging.WARNING)
+    r = _run_report(resolve_config(args.run), args.runs_dir, args.control,
+                    args.stall_seconds)
     print(json.dumps(r, indent=1) if args.json else text(r))
+    return 0
+
+
+def _tail_notes(paths: dict[str, Path], n: int = 6) -> dict[str, list[dict]]:
+    """The last n notifications in each log ({source: path}), newest last."""
+    out = {}
+    for source, path in paths.items():
+        notes = []
+        if not path.exists():
+            continue
+        with open(path, "rb") as f:
+            f.seek(max(path.stat().st_size - 65536, 0))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(row, dict) and "notify" in row:
+                notes.append(row)
+        out[source] = notes[-n:]
+    return out
+
+
+def _launchd_jobs() -> list[dict]:
+    import subprocess
+
+    try:
+        out = subprocess.run(["launchctl", "list"], capture_output=True, text=True,
+                             timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    jobs = []
+    for line in out.splitlines():
+        pid, code, label = (line.split("\t") + ["", "", ""])[:3]
+        if label.startswith("tech.gammeldansk."):
+            exit_code = int(code) if code.lstrip("-").isdigit() else None
+            jobs.append({"label": label, "pid": int(pid) if pid.isdigit() else None,
+                         "last_exit": exit_code})
+    return sorted(jobs, key=lambda j: j["label"])
+
+
+def _dashboard_collect(runs_dir: str, logdir: Path, control: str) -> dict:
+    """Everything the dashboard shows, read once."""
+    from .compute.colab import NOTEBOOK
+    from .monitor.board_sync import PREFIX, list_runs
+    from .monitor.mac_health import snapshot
+
+    hidden_file = logdir / ".hidden"
+    hidden = set(hidden_file.read_text().split()) if hidden_file.exists() else set()
+    runs = []
+    for repo in list_runs():
+        name = repo.split("/", 1)[1][len(PREFIX):]
+        if name in hidden:
+            continue
+        try:
+            path = resolve_config(name)
+        except SystemExit:
+            runs.append({"run": name, "repo": repo, "verdict": "unknown",
+                         "reason": "no config in configs/"})
+            continue
+        try:
+            r = _run_report(path, runs_dir, control, history=True)
+            r["config"] = str(Path(path).resolve().relative_to(REPO))
+        except Exception as exc:  # noqa: BLE001 - one bad run must not hide the rest
+            r = {"run": name, "repo": repo, "verdict": "unknown",
+                 "reason": f"{type(exc).__name__}: {exc}"}
+        orch = Path(runs_dir) / "orchestrator" / f"{name}.err.log"
+        r["notes"] = _tail_notes({
+            "orchestrator": orch,
+            "worker": Path(runs_dir) / name / "logs" / "launchd.err.log"})
+        runs.append(r)
+    local = sorted(Path(runs_dir).rglob("*.safetensors"))
+    return {
+        "host": {"name": socket.gethostname(), **snapshot(REPO)},
+        "jobs": _launchd_jobs(),
+        "local_checkpoints": [{"path": str(p.relative_to(runs_dir)),
+                               "gib": round(p.stat().st_size / 2**30, 2)}
+                              for p in local],
+        "colab_notebook": NOTEBOOK,
+        "runs": runs,
+    }
+
+
+def _dashboard(args) -> int:
+    from .monitor import dashboard
+
+    logging.disable(logging.WARNING)
+    login = args.login or os.environ.get("GD_LOGIN", "")
+    if args.action == "once":
+        print(json.dumps(_dashboard_collect(args.runs_dir, Path(args.logdir),
+                                            args.control), indent=1))
+    elif args.action == "serve":
+        dashboard.serve(lambda: _dashboard_collect(args.runs_dir, Path(args.logdir),
+                                                   args.control),
+                        login, args.port, args.refresh)
+    else:
+        if not login:
+            raise SystemExit("Set GD_LOGIN or --login to the owner's Tailscale login")
+        print(dashboard.install(REPO, Path(args.runs_dir) / "dashboard", login,
+                                args.port, args.refresh))
     return 0
 
 
@@ -651,6 +760,18 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--control", default="Juunge/gd-control",
                     help="Control repo with next.json and session notes")
 
+    d = sub.add_parser("dashboard", help="Status page for every run, behind Tailscale")
+    d.add_argument("action", nargs="?", default="once",
+                   choices=["once", "serve", "install"])
+    d.add_argument("--runs-dir", default=str(REPO / "runs"))
+    d.add_argument("--logdir", default=str(REPO / "runs" / "board"),
+                   help="Board logdir; runs in its .hidden are left out")
+    d.add_argument("--port", type=int, default=6007)
+    d.add_argument("--refresh", type=float, default=60,
+                   help="Seconds between status reads")
+    d.add_argument("--login", help="Owner's Tailscale login; default GD_LOGIN")
+    d.add_argument("--control", default="Juunge/gd-control")
+
     e = sub.add_parser("export")
     e.add_argument("--run", required=True)
     e.add_argument("--out", required=True)
@@ -702,6 +823,8 @@ def main(argv: list[str] | None = None) -> int:
         return _orchestrate(args)
     if args.command == "status":
         return _status(args)
+    if args.command == "dashboard":
+        return _dashboard(args)
     from .core import config
 
     c = config.load(args.run)

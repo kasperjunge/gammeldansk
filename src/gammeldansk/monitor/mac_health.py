@@ -149,3 +149,27 @@ class MacHealth:
             f.write(json.dumps(row, allow_nan=False) + "\n")
         if self.failure:
             raise HealthStop(self.failure)
+
+
+PRESSURE = {NORMAL: "normal", WARN: "warn", CRITICAL: "critical"}
+THERMAL = {0: "nominal", 1: "fair", 2: "serious", 3: "critical"}
+
+
+def snapshot(disk_root: str | Path) -> dict:
+    """The machine now, for the dashboard. Never raises; unknown is None."""
+    import psutil
+
+    out: dict = {}
+    for key, read in (
+            ("disk_free_gib",
+             lambda: round(shutil.disk_usage(disk_root).free / 2**30, 1)),
+            ("memory_pressure", lambda: PRESSURE.get(memory_pressure(), "unknown")),
+            ("thermal", lambda: THERMAL.get(thermal_state(), "unknown")),
+            ("swap_used_gib", lambda: round(psutil.swap_memory().used / 2**30, 2)),
+            ("memory_used_pct", lambda: psutil.virtual_memory().percent),
+            ("gpu_pct", _gpu_pct)):
+        try:
+            out[key] = read()
+        except Exception:  # noqa: BLE001
+            out[key] = None
+    return out

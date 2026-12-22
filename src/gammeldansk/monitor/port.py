@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from typing import Protocol
 
 # The only tags the board gets. Everything else stays in JSONL logs.
@@ -85,8 +86,8 @@ class LogNotifier:
     """Placeholder until a push service is chosen: one JSON line on stderr."""
 
     def notify(self, event: str, message: str) -> None:
-        print(json.dumps({"notify": event, "message": message}), file=sys.stderr,
-              flush=True)
+        print(json.dumps({"notify": event, "message": message,
+                          "time": round(time.time())}), file=sys.stderr, flush=True)
 
 
 class FanOut:

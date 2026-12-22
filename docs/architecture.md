@@ -117,6 +117,8 @@ gd orchestrate
   - provider;
   - generated text.
 - Health stats stay in logs.
+- `gd dashboard serve` (launchd, behind Tailscale) shows every run's
+  `gd status`, the Mac's health and recent notifications on one page.
 
 ## Evaluation and release
 

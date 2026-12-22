@@ -137,3 +137,17 @@ def test_status_is_read_only(tmp_path):
     run(c, store, provs, runs_dir=tmp_path)
     after = sorted((p.name, p.stat().st_mtime_ns) for p in store.root.rglob("*"))
     assert before == after
+
+
+def test_eta_bpb_and_history(tmp_path):
+    c, store, provs = setup(tmp_path)
+    store.append_metrics([
+        {"step": 400, "time": "2027-01-15T08:00:00+00:00", "val_loss": 4.2,
+         "val_bpb": 1.55},
+        {"step": 500, "time": "2027-01-15T08:00:00+00:00", "loss": 4.0,
+         "tokens_per_s": 1000.0}])
+    r = run(c, store, provs, history=True)
+    assert r["val_loss"]["bpb"] == 1.55
+    assert r["eta_s"] == round(500 * c.tokens_per_step / 1000.0)
+    assert r["history"]["val_bpb"] == [[400, 1.55]]
+    assert "history" not in run(c, store, provs)

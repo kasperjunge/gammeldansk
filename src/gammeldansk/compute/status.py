@@ -139,8 +139,13 @@ def report(c, store, providers: dict, *, now: float,
            read_session: Callable[[str], dict | None] | None = None,
            orchestrator_state: Path | None = None,
            runs_dir: str | Path | None = None,
-           stall_seconds: float | None = None) -> dict[str, Any]:
-    """The status of run `c`. Every input is read once."""
+           stall_seconds: float | None = None,
+           history: bool = False) -> dict[str, Any]:
+    """The status of run `c`. Every input is read once.
+
+    With `history`, also the loss curves of the newest metrics parts,
+    thinned to at most HISTORY_POINTS points each (for the dashboard).
+    """
     view = RunView(store)
     lease = view.lease()
     slots = view.slots()
@@ -166,14 +171,19 @@ def report(c, store, providers: dict, *, now: float,
         "tokens_per_s": round(train["tokens_per_s"], 1) if train else None,
         "metrics_age_s": _age(now, _iso_time(train.get("time"))) if train else None,
         "checkpoint": None, "val_loss": None, "lease": None, "deadline": None,
-        "session": None, "next": None,
+        "session": None, "next": None, "eta_s": None,
     }
     if latest:
         saved = _iso_time(meta.get("saved_at")) if meta else None
         out["checkpoint"] = {"step": step_ck, "age_s": _age(now, saved),
                              "provider": meta.get("provider") if meta else None}
+    if train and train.get("tokens_per_s") and total:
+        left = max(total - step, 0) * c.tokens_per_step
+        out["eta_s"] = round(left / train["tokens_per_s"])
     if val:
         out["val_loss"] = {"value": round(val["val_loss"], 5), "step": val["step"]}
+        if val.get("val_bpb") is not None:
+            out["val_loss"]["bpb"] = round(val["val_bpb"], 5)
     elif meta and meta.get("val_loss") is not None:
         out["val_loss"] = {"value": round(meta["val_loss"], 5), "step": step_ck}
 
@@ -234,6 +244,8 @@ def report(c, store, providers: dict, *, now: float,
     out["next_provider"] = next((n for n in order
                                  if out["providers"][n]["available"]), None)
 
+    if history:
+        out["history"] = curves(rows)
     out["verdict"], out["reason"] = verdict(out, lease, now, stall)
     warnings = []
     if out["repo"].startswith(("Juunge/", "juunge/")) and hb < 60:
@@ -241,6 +253,30 @@ def report(c, store, providers: dict, *, now: float,
                         "use 60 or more for real runs")
     out["warnings"] = warnings
     return out
+
+
+HISTORY_POINTS = 200
+
+
+def _thin(points: list, n: int = HISTORY_POINTS) -> list:
+    if len(points) <= n:
+        return points
+    every = len(points) / n
+    return [points[int(i * every)] for i in range(n - 1)] + [points[-1]]
+
+
+def curves(rows: list[dict]) -> dict[str, list]:
+    """[step, value] pairs: training loss, validation loss and bits per byte.
+
+    A resumed session repeats steps; the newest row for a step wins.
+    """
+    out: dict[str, dict] = {"train_loss": {}, "val_loss": {}, "val_bpb": {}}
+    for r in rows:
+        for key, name in (("loss", "train_loss"), ("val_loss", "val_loss"),
+                          ("val_bpb", "val_bpb")):
+            if isinstance(r.get(key), int | float) and "step" in r:
+                out[name][r["step"]] = round(r[key], 5)
+    return {k: _thin(sorted([s, v] for s, v in d.items())) for k, d in out.items()}
 
 
 def verdict(r: dict, lease: Lease | None, now: float, stall: float) -> tuple[str, str]:
