@@ -6,16 +6,16 @@ from (`Juunge/gammeldansk-development`, pinned revision in
 `homerepo/projects/gammeldansk` in December 2026.
 
 ```
-fetch sources → raw corpus → filters → dedup → publish dataset revision
+fetch sources → raw corpus → passages → dedup → publish dataset revision
 ```
 
 - [sources.md](sources.md): what is in the bucket and where it came from.
-- [filters.md](filters.md): the press criteria and the language screen, and why.
 - [dedup.md](dedup.md): the 5-gram near-copy rule.
 - [known-issues.md](known-issues.md): what is wrong or unresolved in the data.
 - [next-revision.md](next-revision.md): dataset revision v0.15: what changed, counts, checks.
 - [lessons.md](lessons.md): what the corpus and quality studies taught us.
-- [minimal-filtering.md](minimal-filtering.md): the decision to drop all filters.
+- [minimal-filtering.md](minimal-filtering.md): no filters, why, and which
+  revisions were still built with them.
 
 ## Where things live
 
@@ -43,8 +43,9 @@ fetch sources → raw corpus → filters → dedup → publish dataset revision
   `registry.py` (publisher URL and kind of each original).
 - `build/`: `raw.py` with `members.py` and `tabular.py` (the raw corpus),
   `kbrebuild.py` (the full-text newspaper layer).
-- `filters/`: `press.py`, `language.py`, `stage.py` (release columns).
-- `dedup/`: `grams.py` (Python reference), `native/` (C++ indexes).
+- `passages.py` (KB segments to passages), `rows.py` (release columns).
+- `dedup/`: `grams.py` (Python reference), `native/` (C++ indexes),
+  `overlap.py` (KB issues ENO already has).
 - `release.py`, `publish.py`, `reproduce.py`, `cli.py`.
 
 ## Commands
@@ -56,10 +57,9 @@ uv run gd corpus raw build raw/kb-v1/letters.zip --out data/raw-corpus
 uv run gd corpus kblabs plan --dir D --years 1850-1877
 uv run gd corpus kblabs fetch --dir D          # resumable
 uv run gd corpus rebuild --dir D --years 1850 --out O --kbv1
-uv run gd corpus filter kb-csv --year 1850 --source early --out stages/1850
 uv run gd corpus eno --out eno.json            # ENO issue dates, for --older
-uv run gd corpus filter kblabs --unfiltered --from-store PREFIX --years A-B \
-  --source early --out stages/early-A          # v0.15: no filters
+uv run gd corpus stage --from-store PREFIX --years A-B \
+  --source early --out stages/early-A          # add --older eno.json before 1850
 uv run gd corpus dedup --reference ref1.parquet ... --stage stages/* --out rel \
   --delete-stages                              # stream; delete stages once written
 uv run gd corpus publish rel --path-in-repo releases/v0.15 --message "..."
@@ -71,13 +71,16 @@ Scratch goes to a temporary folder (or `--work`) and is deleted.
 
 ## Reproduction check
 
-`gd corpus reproduce` (21 December 2026, 55 s, scratch deleted) compares
-the port with the published revision `879989f`. All passed:
+`gd corpus reproduce` compares the port with the pinned revision. The
+full check ran on 21 December 2026 against `879989f` (55 s, scratch
+deleted). The v0.15 row replaced the filtered `6/early` check when the
+filter code was removed and ran alone on 22 December against `0ffde66`.
+All passed:
 
 | Check | Result |
 |---|---|
 | Raw corpus: kb-v1 1850 CSV, letters ZIP (TEI), Gutenberg text, PDF | 4 of 4 parts equal in rows, characters and content hash; manifest entries equal |
-| `6/early` for 1850: press criteria, language screen, v0.6 rule | 11,464 of 11,464 published rows equal (ID, text hash, work ID, locator); 12 removed rows equal `removed.parquet` (5 `mixed_en`, 5 `mixed_de`, 2 `mixed_fr`) |
+| `15/early` for 1850-01: stage one KB Labs month | 23,631 staged rows: 23,518 equal the published rows (ID, text hash, work ID, locator), the other 113 are the `near` entries in `removed.parquet` |
 | KB Labs layer, 1850-01 | 11,982 records; all 24 record columns and every kb-v1 relation equal |
 | Dedup: `14/biography`, `14/prose`, `14/chamber` through the C++ tools, v0.11 rule | 30,069 rows, none suppressed, as expected for survivors |
 
@@ -89,7 +92,8 @@ the port with the published revision `879989f`. All passed:
 - `releases/v0.*` code: frozen, reproducible from the bucket and the
   homerepo history. Per-source cleaners for books, prose, debates and so
   on stay there. Only the shared rules (press criteria, language screen,
-  near-copy rule, release columns) were ported.
+  near-copy rule, release columns) were ported, and the press criteria
+  and language screen were later removed.
 - The one-off fetchers for assembled originals (debates, parliament,
   statistics, encyclopedia and others). The bucket copy is the only copy;
   `registry.json` names the publisher.

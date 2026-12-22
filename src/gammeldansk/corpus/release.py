@@ -1,15 +1,12 @@
-"""Filter and dedup steps that turn sources into a release folder.
+"""Stage and dedup steps that turn sources into a release folder.
 
-1. `stage_*`: apply the press criteria to one source and write
-   `<stage>/rows.parquet` (release columns) and `<stage>/screen.parquet`
-   (id and reason for passages the language screen flags), plus a
-   manifest with the filter counts.
+1. `stage_kblabs`: cut one source into passages and write
+   `<stage>/rows.parquet` (release columns), plus a manifest with the
+   counts. No quality filtering (docs/corpus/minimal-filtering.md).
 2. `build`: run the near-copy rule over the reference shards (already
-   published, in order) and then the stages (in order). Survivors that
-   the screen did not flag go to `<out>/<source>.parquet`; everything
-   else goes to `<out>/removed.parquet` with its first reason, as in
-   every release since v0.6: `exact` or `near` (with the matched ID)
-   before the screen's reason.
+   published, in order) and then the stages (in order). Survivors go to
+   `<out>/<source>.parquet`; the rest go to `<out>/removed.parquet` with
+   the reason `exact` or `near` and the matched ID.
 """
 
 from __future__ import annotations
@@ -22,8 +19,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import manifest as mf
+from . import passages, rows
 from .dedup.grams import Decision, Deduper, has_grams
-from .filters import language, press, stage
 
 KB_RIGHTS = ("Det Kgl. Bibliotek | Public Domain Mark 1.0 | "
              "https://loar.kb.dk/handle/1902/157")
@@ -32,81 +29,52 @@ REMOVED = pa.schema([
     ("reason", pa.string()), ("matched_id", pa.string()), ("year", pa.int32()),
     ("words", pa.int32()), ("shared", pa.int32()), ("union", pa.int32()),
 ])
-SCREEN = pa.schema([("id", pa.string()), ("reason", pa.string())])
 BATCH = 8192
 
 
-def _write_stage(rows: Iterator[dict], out: Path, step: str, params: dict,
-                 inputs: dict, stats: Counter, screen: bool = True) -> dict:
+def _write_stage(stage_rows: Iterator[dict], out: Path, step: str, params: dict,
+                 inputs: dict, stats: Counter) -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    flags = []
-
-    def screened():
-        for row in rows:
-            reason = language.reason(row["text"]) if screen else None
-            if reason:
-                flags.append({"id": row["id"], "reason": reason})
-                stats["screen_" + reason] += 1
-            yield row
-
-    counts = stage.write(screened(), out / "rows.parquet")
-    pq.write_table(pa.Table.from_pylist(flags, schema=SCREEN), out / "screen.parquet")
-    m = mf.make(step, params, inputs, out, ["rows.parquet", "screen.parquet"],
-                {"selected": dict(counts), "filters": dict(stats)})
+    counts = rows.write(stage_rows, out / "rows.parquet")
+    m = mf.make(step, params, inputs, out, ["rows.parquet"],
+                {"selected": dict(counts), "counts": dict(stats)})
     mf.write(out, m)
     return m
 
 
-def stage_kb_csv(csv_path: Path, adl_zip: Path, year: int, out: Path,
-                 source: str = "early", url: str = "", raw_sha256: str = "") -> dict:
-    """The v0.6 `early` selection of one kb-v1 newspaper year file."""
-    known = press.lexicon(adl_zip)
-    stats: Counter = Counter()
-    rows = (stage.enrich(r, source, "newspaper", KB_RIGHTS, f"v0.6/{source}", url,
-                         raw_sha256)
-            for r in press.select_kb_csv(csv_path, year, known, stats, source))
-    inputs = {csv_path.name: mf.describe(csv_path), adl_zip.name: mf.describe(adl_zip)}
-    return _write_stage(rows, out, "stage-kb-csv",
-                        {"year": year, "source": source}, inputs, stats)
-
-
-def stage_kblabs(months, adl_zip: Path, out: Path, source: str,
+def stage_kblabs(months, out: Path, source: str,
                  url: str = "https://labs.statsbiblioteket.dk/labsapi/",
-                 skip=None, params: dict | None = None,
-                 criteria: bool = True) -> dict:
-    """The same criteria over KB Labs month files (`<year>-<mm>.jsonl.zst`).
+                 skip=None, params: dict | None = None) -> dict:
+    """Passages from KB Labs month files (`<year>-<mm>.jsonl.zst`).
 
     `months` may be a lazy iterable, so a caller can fetch and delete one
     year at a time. IDs are `<source>:<year>:<mm><record number, 6
     digits>:<word>`, stable for a pinned export. `skip` is passed to
-    `press.select_kblabs`. With `criteria=False` neither the press
-    criteria nor the language screen is applied (the v0.15 rule).
+    `passages.select_kblabs`.
     """
     from .sources import kblabs
 
-    known = press.lexicon(adl_zip) if criteria else None
     stats: Counter = Counter()
-    inputs = {adl_zip.name: mf.describe(adl_zip)}
+    inputs: dict = {}
 
-    def rows():
+    def selected():
         for path in months:
             year, month = int(path.name[:4]), int(path.name[5:7])
             inputs[path.name] = mf.describe(path)
             sha = inputs[path.name]["sha256"]
             numbered = ((month * 1_000_000 + n, d) for n, d in kblabs.read_month(path))
-            for r in press.select_kblabs(numbered, year, known, stats, source, skip):
-                # Without the criteria, a passage can lack a 5-gram. The
-                # near-copy rule cannot check it, so it stays out.
-                if known is None and not has_grams(r["text"]):
+            for r in passages.select_kblabs(numbered, year, stats, source, skip):
+                # A passage without a 5-gram cannot be checked by the
+                # near-copy rule, so it stays out.
+                if not has_grams(r["text"]):
                     stats["no_grams_passages"] += 1
                     stats["no_grams_words"] += r["text"].count(" ") + 1
                     continue
-                yield stage.enrich(r, source, "newspaper", KB_RIGHTS,
-                                   f"kblabs/{source}", url, sha)
+                yield rows.enrich(r, source, "newspaper", KB_RIGHTS,
+                                  f"kblabs/{source}", url, sha)
 
-    params = {"source": source, "criteria": criteria, **(params or {})}
-    return _write_stage(rows(), out, "stage-kblabs", params, inputs, stats,
-                        screen=criteria)
+    params = {"source": source, **(params or {})}
+    return _write_stage(selected(), out, "stage-kblabs", params, inputs, stats)
 
 
 def store_months(store, prefix: str, years: list[int], work: Path):
@@ -241,8 +209,6 @@ def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
             meta = mf.read(s)
             spans.append((n + 1, rows_path))
             matched = _ids(spans, {d.previous for d in decisions if d.previous})
-            flags = {r["id"]: r["reason"] for r in pq.read_table(
-                s / "screen.parquet").to_pylist()}
             i, gone = 0, []
             f = pq.ParquetFile(rows_path)
             for batch in f.iter_batches(BATCH):
@@ -253,7 +219,7 @@ def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
                     d = decisions[i]
                     i += 1
                     key = cols["id"][j]
-                    reason, other = flags.get(key), ""
+                    reason, other = None, ""
                     if d.previous:
                         other, sha = matched[d.previous]
                         reason = "exact" if sha == cols["text_sha256"][j] else "near"
@@ -271,8 +237,8 @@ def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
                     continue
                 if source not in writers:
                     name = f"{source}.parquet"
-                    writers[source] = pq.ParquetWriter(out / name, stage.SCHEMA,
-                                                       **stage.OPTIONS)
+                    writers[source] = pq.ParquetWriter(out / name, rows.SCHEMA,
+                                                       **rows.OPTIONS)
                     outputs.append(name)
                 writers[source].write_table(
                     pa.Table.from_batches([batch]).filter(pa.array(keep)))
@@ -290,7 +256,6 @@ def build(references: list, stages: list[Path], out: Path, rule: str = "v011",
                                              columns=["id", "text_sha256"]), ids)
                 spans[-1] = (n + 1, ids)
                 rows_path.unlink()
-                (s / "screen.parquet").unlink()
             n += len(decisions)
             print(f"{s.name} {dict(totals)}", flush=True)
     for w in writers.values():

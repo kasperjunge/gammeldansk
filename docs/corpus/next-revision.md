@@ -18,7 +18,7 @@ filters ([minimal-filtering.md](minimal-filtering.md)). Runs keep v0.14
   check them.
 - ENO first: a pre-1850 KB record is left out when ENO has the same
   issue (title pair and date, or month for monthly series and rows
-  dated by month). Code: `filters/overlap.py`. Also left out, as in v0.9:
+  dated by month). Code: `dedup/overlap.py`. Also left out, as in v0.9:
   the Forposten supplement and the eight dates in the v0.4 byte samples.
 - Reserved issues stay out (same salt as v0.6).
 - Dedup with the v0.11 rule against the 29 v0.14 training shards
@@ -67,11 +67,14 @@ v0.14 newspapers.
 
 ## How it was built
 
+The build ran `gd corpus filter kblabs --unfiltered`, since renamed
+`gd corpus stage` with the same output rows.
+
 ```sh
 gd corpus eno --out eno.json
-gd corpus filter kblabs --unfiltered --from-store sources/kblabs-press-1850-1877 \
+gd corpus stage --from-store sources/kblabs-press-1850-1877 \
   --years 1850 --source early --out stages/early-1850       # one per year
-gd corpus filter kblabs --unfiltered --older eno.json \
+gd corpus stage --older eno.json \
   --from-store sources/kblabs-press-1666-1849 --years 1760-1769 \
   --source older --out stages/older-1760                     # by decade
 gd corpus dedup --reference <29 shards> --stage <older..., early...> \

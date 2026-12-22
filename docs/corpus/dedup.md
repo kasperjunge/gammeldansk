@@ -35,8 +35,8 @@ texts dominate and leak between splits.
 
 ## Quirks kept for reproducibility
 
-- The language screen is applied after dedup. A passage it removes was
-  still a survivor for dedup and can suppress a later copy.
+- Up to v0.14 the language screen was applied after dedup. A passage it
+  removed was still a survivor for dedup and can suppress a later copy.
 - Shards up to v0.10 were deduped with the v0.6 rule, later ones with
   the v0.11 rule.
 - The reference order is the release order. A later superset of an

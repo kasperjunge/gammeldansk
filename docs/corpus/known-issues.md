@@ -14,14 +14,16 @@
 - **ENO and the KB pre-1850 archive overlap.** The same issues exist in
   both with different OCR, which the 5-gram rule cannot catch. v0.15
   keeps ENO and leaves out KB records on issues ENO has, matched by title
-  pair and date (`filters/overlap.py`). The pairing is by title name and
+  pair and date (`dedup/overlap.py`). The pairing is by title name and
   town; a KB title ENO has under a name not in `PAIRS` would get through.
-- **Low yield before 1800.** The press lexicon has 19th and 20th century
-  spellings, and Fraktur OCR is poor, so under 1 % of words pass.
+- **Low yield before 1800 in `9/older` (v0.14).** The press lexicon had
+  19th and 20th century spellings, and Fraktur OCR is poor, so under 1 %
+  of words passed. `15/older` has no lexicon.
 - **Two dedup rules.** Shards up to v0.10 used the Jaccard-only rule.
   Cross-shard near copies that only the v0.11 coverage clause would
   catch can remain between old shards.
-- **Language-screened passages still suppress.** See [dedup.md](dedup.md).
+- **Language-screened passages still suppress (up to v0.14).** See
+  [dedup.md](dedup.md).
 
 ## In the sources
 

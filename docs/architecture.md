@@ -122,7 +122,7 @@ gd orchestrate
 Corpus code lives here too, as a pipeline of plain steps:
 
 ```
-fetch sources → raw corpus → filters → dedup → publish dataset revision to HF
+fetch sources → raw corpus → passages → dedup → publish dataset revision to HF
 ```
 
 Each step reads and writes HF-backed artifacts with a manifest. The
@@ -144,7 +144,7 @@ src/gammeldansk/
   runs/       RunStore port, hf_hub and local adapters
   compute/    Provider port, mac/, kaggle/, colab/, orchestrator
   monitor/    Board, health guard, Notifier
-  corpus/     sources, build, filters, dedup, publish
+  corpus/     sources, build, passages, dedup, publish
   cli.py      gd worker | experiment | board | mac | kaggle | colab | orchestrate
 configs/      runs and experiments
 notebooks/    the Colab worker notebook

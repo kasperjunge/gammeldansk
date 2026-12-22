@@ -6,10 +6,11 @@ Compares counts and hashes only; no text is printed.
 1. raw: rebuild four raw corpus parts (CSV, ZIP of TEI XML, text, PDF)
    and compare rows, characters and a content hash with the published
    parts and manifest.
-2. early-1850: run the press criteria, the language screen and the v0.6
-   near-copy rule over the kb-v1 1850 file. The kept rows must equal the
-   published `6/early` rows for 1850 (ID, text hash, work ID, locator),
-   and the removed ones the entries in `v0.6/removed.parquet`.
+2. v015-1850-01: stage one KB Labs month (January 1850) as v0.15 did.
+   Every staged row must be either a published `15/early` row with the
+   same text hash, work ID and locator, or a dedup entry in
+   `v0.15/removed.parquet`, and nothing else. Dedup itself is checked
+   by step 4.
 3. kbrebuild-1850-01: rebuild one month of the KB Labs layer and compare
    every record column and kb-v1 relation with the published file.
 4. dedup-v014: the published v0.14 shards (biography, prose, chamber),
@@ -29,7 +30,6 @@ import pyarrow.parquet as pq
 RAW_SAMPLE = ("raw/kb-v1/newspapers-1850.csv.zst", "raw/kb-v1/letters.zip",
               "raw/books/pelle-1.txt", "raw/books/automobiles-review.pdf")
 KB_CSV = "raw/kb-v1/newspapers-1850.csv.zst"
-ADL = "raw/kb-v1/adl.zip"
 KBL = "sources/kblabs-press-1850-1877"
 KBR = "reconstruction/raatal/aviser/kbrebuild"
 
@@ -58,41 +58,45 @@ def check_raw(store, work: Path) -> dict:
     return result
 
 
-def check_early(store, work: Path) -> dict:
+def _month_one(key: str) -> bool:
+    _, year, number, _ = key.split(":")
+    return year == "1850" and int(number) // 1_000_000 == 1
+
+
+def check_v015(store, work: Path) -> dict:
     from huggingface_hub import HfFileSystem
 
     from . import release
 
-    root = work / "early"
-    store.fetch([KB_CSV, ADL], root)
+    root = work / "v015"
+    month = f"{KBL}/1850/1850-01.jsonl.zst"
+    store.fetch([month], root)
     stage_dir = root / "stage"
-    release.stage_kb_csv(root / KB_CSV, root / ADL, 1850, stage_dir)
-    out = root / "release"
-    release.build([], [stage_dir], out, rule="v06")
+    release.stage_kblabs([root / month], stage_dir, "early")
     cols = ["id", "text_sha256", "work_id", "locator"]
-    kept = pq.read_table(out / "early.parquet", columns=cols).to_pylist()
-    ours = {r["id"]: (r["text_sha256"], r["work_id"], r["locator"]) for r in kept}
-    removed = pq.read_table(out / "removed.parquet").to_pylist()
-    gone = {r["id"]: r["reason"] for r in removed}
+    staged = pq.read_table(stage_dir / "rows.parquet", columns=cols).to_pylist()
+    ours = {r["id"]: (r["text_sha256"], r["work_id"], r["locator"]) for r in staged}
     fs = HfFileSystem()
-    base = f"datasets/{store.pins['dataset']}@{store.pins['revision']}/releases/v0.6/"
+    base = f"datasets/{store.pins['dataset']}@{store.pins['revision']}/releases/v0.15/"
     pub = {}
     with fs.open(base + "early.parquet", "rb") as fh:
+        # Rows are in stage order: 1850 first, then month by month.
         f = pq.ParquetFile(fh)
         for g in range(f.metadata.num_row_groups):
-            t = f.read_row_group(g, columns=["id", "text_sha256", "work_id", "locator"])
-            rows = [r for r in t.to_pylist() if r["id"].startswith("early:1850:")]
+            t = f.read_row_group(g, columns=cols).to_pylist()
             pub.update({r["id"]: (r["text_sha256"], r["work_id"], r["locator"])
-                        for r in rows})
-            if t["id"][-1].as_py() > "early:1851":
+                        for r in t if _month_one(r["id"])})
+            if not _month_one(t[-1]["id"]):
                 break
     with fs.open(base + "removed.parquet", "rb") as fh:
         rem = {r["id"]: r["reason"] for r in pq.read_table(
             fh, columns=["id", "reason"]).to_pylist()
-            if r["id"].startswith("early:1850:")}
-    return {"published_rows": len(pub), "kept_rows": len(ours),
-            "kept_equal": ours == pub, "removed": dict(Counter(gone.values())),
-            "removed_equal": gone == rem}
+            if r["id"].startswith("early:1850:") and _month_one(r["id"])}
+    return {"staged_rows": len(ours), "published_rows": len(pub),
+            "removed": dict(Counter(rem.values())),
+            "kept_equal": all(ours.get(k) == v for k, v in pub.items()),
+            "partition_equal": (set(pub) | set(rem)) == set(ours)
+            and not set(pub) & set(rem)}
 
 
 def check_kbrebuild(store, work: Path) -> dict:
@@ -130,7 +134,7 @@ def check_dedup(store, work: Path) -> dict:
 
 
 def run(store, work: Path) -> dict:
-    checks = {"raw": check_raw, "early-1850": check_early,
+    checks = {"raw": check_raw, "v015-1850-01": check_v015,
               "kbrebuild-1850-01": check_kbrebuild, "dedup-v014": check_dedup}
     report = {}
     for name, fn in checks.items():
@@ -147,8 +151,8 @@ def run(store, work: Path) -> dict:
 def passed(report: dict) -> bool:
     return (all(v["content_equal"] and v["manifest_equal"]
                 for v in report["raw"].values())
-            and report["early-1850"]["kept_equal"]
-            and report["early-1850"]["removed_equal"]
+            and report["v015-1850-01"]["kept_equal"]
+            and report["v015-1850-01"]["partition_equal"]
             and not report["kbrebuild-1850-01"]["columns_differing"]
             and report["kbrebuild-1850-01"]["relations_equal"]
             and report["dedup-v014"]["suppressed"] == 0)

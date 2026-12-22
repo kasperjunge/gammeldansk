@@ -24,14 +24,13 @@ import csv
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from hashlib import sha256
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from ..filters import press
 from ..sources import kblabs
 from .tabular import newspaper_field
 
@@ -57,6 +56,8 @@ SCHEMA = pa.schema([
     ("kbv1_row", pa.uint32()),
 ])
 ORDER = ("identical", "first_block", "other")
+KB_CSV_HEADER = ["recordID", "sort_year_asc", "editionId", "newspaper_page",
+                 "fulltext_org"]
 LEVEL = 9
 GROUP = 50_000
 SEP = r"\n"
@@ -88,14 +89,47 @@ def variants(s: str) -> dict[bytes, str]:
     return found
 
 
+def parse_line(line: str, stats: Counter) -> tuple[str, ...] | None:
+    """One kb-v1 CSV line; retry once with \\" read as an escaped quote."""
+    for attempt in range(2):
+        try:
+            fields = next(csv.reader([line], strict=True))
+            record, day, issue, page, text = fields
+            if not record.startswith("doms_newspaperCollection:uuid:"):
+                break
+            if attempt:
+                stats["escaped_rows"] += 1
+            return record, day, issue, page, text
+        except (csv.Error, ValueError, StopIteration):
+            if attempt or r'\"' not in line:
+                break
+            line = line.replace(r'\"', '""')
+    stats["unreadable_lines"] += 1
+    return None
+
+
+def kb_csv_lines(path: Path) -> Iterator[tuple[int, str]]:
+    """Numbered lines of a kb-v1 newspaper CSV, read as v0.6 read them.
+
+    Text mode with newline="" splits on \\r too, and numbering starts at 2
+    (the header is line 1). Both matter for reproducing IDs.
+    """
+    import zstandard
+
+    with zstandard.open(path, "rt", encoding="utf-8-sig", newline="") as stream:
+        if next(csv.reader([next(stream)])) != KB_CSV_HEADER:
+            raise ValueError(f"Unexpected header in {Path(path).name}")
+        yield from enumerate(stream, 2)
+
+
 def kbv1_links(path: Path) -> dict[str, list[tuple[int, bytes]]]:
     """recordID to (CSV line, SHA-256 of the stored text) for a kb-v1 year file."""
     out: dict[str, list[tuple[int, bytes]]] = defaultdict(list)
     stats: Counter = Counter()
     limit = csv.field_size_limit(50_000_000)
     try:
-        for number, line in press.kb_csv_lines(path):
-            parsed = press.parse_line(line, stats)
+        for number, line in kb_csv_lines(path):
+            parsed = parse_line(line, stats)
             if parsed:
                 out[parsed[0]].append((number, digest(parsed[4])))
             elif line.startswith('"doms_newspaperCollection:uuid:'):

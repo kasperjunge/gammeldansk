@@ -1,4 +1,4 @@
-"""Which pre-1850 KB records to leave out before the press criteria.
+"""Which pre-1850 KB records to leave out because ENO has the same issue.
 
 ENO (`raw/kb-v1/eno.csv.zst`, shard `6/eno`) and the KB newspaper
 archive hold many of the same issues with different OCR. The 5-gram rule
