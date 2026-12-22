@@ -33,7 +33,7 @@ Still applied, since they are not quality filters:
 - Pre-1850 KB records on issues ENO has stay out (`dedup/overlap.py`).
 
 The training row gate stays in `data/catalog.py` for catalog `v014`, so
-earlier runs reproduce. Catalog `v015` has no gate.
+earlier runs reproduce. Catalogs `v015` and `v016` have no gate.
 
 ## Older revisions were filtered
 
@@ -47,5 +47,5 @@ earlier runs reproduce. Catalog `v015` has no gate.
 
 ## Unchanged
 
-- v0.14 at `879989f` stays pinned until a config pins a new revision.
+- Old configs keep v0.14 at `879989f`; main-100m pins v0.15.
 - The v0.14 test rows stay sealed.

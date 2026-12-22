@@ -1,8 +1,8 @@
 # Training objectives
 
-Status, 2026-12-21: the Objective port and three adapters are built and
-tested. The experiments are deferred, so the GPU stays free for the 100M
-throughput measurement. Plain next-token training is the default.
+Status: the Objective port and three adapters are built and tested.
+The experiments are deferred while main-100m holds the Mac GPU. Plain
+next-token training is the default.
 
 ## What exists
 

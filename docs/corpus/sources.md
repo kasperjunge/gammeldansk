@@ -8,7 +8,7 @@ The catalog (`5396848a...`, 6,318 entries) lists:
 |---|---:|---:|---|
 | `raw/` | 1,359 | 19.9 GB | Originals in 23 groups (1,268 are small DST statistics files) |
 | `raw-corpus/` | 721 | 16.2 GB | The raw corpus, in the dataset repo |
-| `releases/` | 71 | | Release shards v0.1 to v0.14, in the dataset repo |
+| `releases/` | | | Release shards v0.1 to v0.16, in the dataset repo |
 | `sources/kblabs-press-1850-1877/` | 673 | 5.9 GB | KB Labs export, 336 months, 11,752,379 records, 2.30 billion words |
 | `sources/kblabs-press-1666-1849/` | 3,155 | 2.6 GB | KB Labs export, 1,577 months, 4,283,990 records, 0.94 billion words |
 | `reconstruction/raatal/aviser/kbrebuild/` | 339 | 7.2 GB | The 1850-1877 export as Parquet (`kbrebuild`) |
@@ -84,16 +84,20 @@ billion words for the period against 0.68 billion in kb-v1.
 
 ## Release shards
 
-Training reads 31 shards from `releases/v0.N/`. The newspaper genre is
-`6/eno`, `8/press`, `6/press`, `6/early`, `9/older`, `10/briefs`,
-`10/sections`.
+Training reads the shards of a catalog entry in `data/catalog.py`
+from `releases/v0.N/`: 31 for `v014` and `v015`, 32 for `v016`. In
+`v015` and `v016` the newspaper genre is `6/eno`, `8/press`, `6/press`,
+`15/early`, `15/older`, `10/briefs`, `10/sections`.
 
 | Shard | Source | Years | Passages | Words |
 |---|---|---|---:|---:|
 | `6/eno` | ENO (Heinsen), via `kb-v1/eno.csv.zst` | 1666-1849 | 2,186,745 | 296 M |
 | `6/press` | kb-v1 newspapers | 1878-1881 | 993,720 | 131 M |
-| `6/early` | kb-v1 newspapers, first blocks only | 1850-1877 | 794,429 | 104 M |
 | `8/press` | kb-v1 and press08 newspapers | 1882-1885 | 1,226,171 | 162 M |
-| `9/older` | `older09/kb-pre1850.zip`, first blocks only | 1666-1849 | 45,974 | 5.9 M |
+| `15/early` | KB Labs full text | 1850-1877 | 19,356,874 | 2,128 M |
+| `15/older` | KB Labs full text, issues ENO lacks | 1765-1849 | 3,803,011 | 442 M |
 
-v0.14 in total: 7,727,708 passages, 934,934,243 words.
+`15/early` and `15/older` replaced `6/early` and `9/older` (kb-v1 first
+blocks only) in v0.15 ([v015.md](v015.md)). v0.16 adds `16/ncc` to the
+books ([v016.md](v016.md)). v0.14 in total: 7,727,708 passages,
+934,934,243 words.

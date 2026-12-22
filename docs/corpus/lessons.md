@@ -15,7 +15,8 @@ kept short. The studies themselves stay in the homerepo history.
   pre-1850 KB words are on issues ENO also has, with different OCR.
   5-gram dedup does not catch this, so it must be handled by issue.
 - **Restricted KB articles** are missing from the public KB Labs export.
-  Nothing is lost for 1850-1877. Before 1850 is not checked.
+  Nothing is lost for 1850-1877 or before 1850 (checked 22 December
+  2026, [known-issues.md](known-issues.md)).
 - **Parliament text breaks on columns.** Interleaved columns were the
   largest single cause of unreadable Rigsdag text. Re-extraction with
   position layers fixed most of it: 92 of 165 checked pages already had
