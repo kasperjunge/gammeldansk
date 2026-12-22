@@ -11,11 +11,12 @@ While serving, it syncs every run's records from HF into the logdir.
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import time
 from pathlib import Path
 from typing import Any
+
+from .. import launchd
+from .owner import DENIED, WSGI_KEY, require
 
 LABEL = "tech.gammeldansk.board"
 PORT = 6006
@@ -26,9 +27,9 @@ def protected(login: str):
 
     def server(app, flags):
         def authorized(environ, start_response):
-            if environ.get("HTTP_TAILSCALE_USER_LOGIN") != login:
+            if environ.get(WSGI_KEY) != login:
                 start_response("403 Forbidden", [("Content-Type", "text/plain")])
-                return [b"Access restricted to the training owner."]
+                return [DENIED]
             return app(environ, start_response)
 
         return program.WerkzeugServer(authorized, flags)
@@ -39,9 +40,7 @@ def protected(login: str):
 def launch(logdir: Path, login: str, port: int = PORT) -> str:
     from tensorboard import program
 
-    if not login:
-        raise ValueError("Missing Tailscale login (GD_LOGIN)")
-    board = program.TensorBoard(server_class=protected(login))
+    board = program.TensorBoard(server_class=protected(require(login)))
     board.configure(argv=[
         "tensorboard", "--logdir", str(logdir), "--host", "127.0.0.1",
         "--port", str(port), "--reload_interval", "15", "--load_fast", "false",
@@ -69,41 +68,14 @@ def serve(logdir: Path, login: str, port: int = PORT, sync_every: float = 300,
 
 def plist(repo: Path, logdir: Path, login: str, port: int = PORT,
           sync_every: float = 300, uv: str | None = None) -> dict[str, Any]:
-    logs = logdir / ".logs"
-    return {
-        "Label": LABEL,
-        "ProgramArguments": [
-            uv or shutil.which("uv") or "uv", "run", "--project", str(repo), "gd",
-            "board", "serve", "--logdir", str(logdir), "--port", str(port),
-            "--sync-every", str(int(sync_every)),
-        ],
-        "WorkingDirectory": str(repo),
-        "RunAtLoad": True,
-        "KeepAlive": True,
-        "ThrottleInterval": 30,
-        "ProcessType": "Background",
-        "StandardOutPath": str(logs / "board.out.log"),
-        "StandardErrorPath": str(logs / "board.err.log"),
-        "EnvironmentVariables": {"PYTHONUNBUFFERED": "1", "GD_LOGIN": login,
-                                 "HF_HUB_DISABLE_PROGRESS_BARS": "1"},
-    }
-
-
-def plist_path() -> Path:
-    return Path("~/Library/LaunchAgents").expanduser() / f"{LABEL}.plist"
+    return launchd.job(
+        LABEL, repo,
+        ["board", "serve", "--logdir", str(logdir), "--port", str(port),
+         "--sync-every", str(int(sync_every))],
+        logdir / ".logs", "board",
+        env={"GD_LOGIN": login, "HF_HUB_DISABLE_PROGRESS_BARS": "1"}, uv=uv)
 
 
 def install(repo: Path, logdir: Path, login: str, port: int = PORT,
             sync_every: float = 300) -> Path:
-    import plistlib
-    import subprocess
-
-    path = plist_path()
-    (logdir / ".logs").mkdir(parents=True, exist_ok=True)
-    domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"],
-                   capture_output=True, check=False)
-    with open(path, "wb") as f:
-        plistlib.dump(plist(repo, logdir, login, port, sync_every), f)
-    subprocess.run(["launchctl", "bootstrap", domain, str(path)], check=True)
-    return path
+    return launchd.install(plist(repo, logdir, require(login), port, sync_every))

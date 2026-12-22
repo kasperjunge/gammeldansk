@@ -10,6 +10,7 @@ ADAPTERS = (
     "compute.mac", "compute.kaggle", "compute.colab", "data.hf_parquet",
     "monitor.tensorboard", "monitor.mac_health", "monitor.board_sync",
     "monitor.board_serve", "monitor.macos_notify", "monitor.dashboard", "objectives",
+    "launchd",
 )
 
 

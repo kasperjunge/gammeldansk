@@ -162,7 +162,9 @@ src/gammeldansk/
   eval/       panels, bits per byte, samples, checkpoint eval and prompts
   runs/       RunStore port, hf_hub and local adapters
   compute/    Provider port, mac/, kaggle/, colab/, orchestrator
-  monitor/    Board, health guard, Notifier
+  monitor/    Board, dashboard, owner check, health guard, Notifier
+  objectives/ objective adapters (input noise, span corruption)
+  launchd.py  LaunchAgent plists and install, shared by every Mac job
   corpus/     sources, build, passages, dedup, publish
   cli.py      gd worker | experiment | board | mac | kaggle | colab | orchestrate
               | status | export | release | eval | corpus

@@ -19,8 +19,6 @@ Routes:
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -28,6 +26,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 from typing import Any
+
+from .. import launchd
+from .owner import DENIED, HEADER, require
 
 LABEL = "tech.gammeldansk.dashboard"
 PORT = 6007
@@ -109,10 +110,9 @@ def handler(snapshots: Snapshots, login: str, html: bytes | None = None):
             self._send(code, json.dumps(data).encode(), "application/json")
 
         def _allowed(self) -> bool:
-            if self.headers.get("Tailscale-User-Login") == login:
+            if self.headers.get(HEADER) == login:
                 return True
-            self._send(403, b"Access restricted to the training owner.",
-                       "text/plain")
+            self._send(403, DENIED, "text/plain")
             return False
 
         def do_GET(self) -> None:  # noqa: N802
@@ -139,8 +139,7 @@ def handler(snapshots: Snapshots, login: str, html: bytes | None = None):
 
 def serve(collect: Callable[[], dict], login: str, port: int = PORT,
           refresh_seconds: float = 60, log=print) -> None:
-    if not login:
-        raise ValueError("Missing Tailscale login (GD_LOGIN)")
+    require(login)
     snapshots = Snapshots(collect, refresh_seconds)
     snapshots.start()
     httpd = ThreadingHTTPServer(("127.0.0.1", port), handler(snapshots, login))
@@ -150,40 +149,14 @@ def serve(collect: Callable[[], dict], login: str, port: int = PORT,
 
 def plist(repo: Path, logs: Path, login: str, port: int = PORT,
           refresh_seconds: float = 60, uv: str | None = None) -> dict[str, Any]:
-    return {
-        "Label": LABEL,
-        "ProgramArguments": [
-            uv or shutil.which("uv") or "uv", "run", "--project", str(repo), "gd",
-            "dashboard", "serve", "--port", str(port),
-            "--refresh", str(int(refresh_seconds)),
-        ],
-        "WorkingDirectory": str(repo),
-        "RunAtLoad": True,
-        "KeepAlive": True,
-        "ThrottleInterval": 30,
-        "ProcessType": "Background",
-        "StandardOutPath": str(logs / "dashboard.out.log"),
-        "StandardErrorPath": str(logs / "dashboard.err.log"),
-        "EnvironmentVariables": {"PYTHONUNBUFFERED": "1", "GD_LOGIN": login,
-                                 "HF_HUB_DISABLE_PROGRESS_BARS": "1"},
-    }
-
-
-def plist_path() -> Path:
-    return Path("~/Library/LaunchAgents").expanduser() / f"{LABEL}.plist"
+    return launchd.job(
+        LABEL, repo,
+        ["dashboard", "serve", "--port", str(port),
+         "--refresh", str(int(refresh_seconds))],
+        logs, "dashboard",
+        env={"GD_LOGIN": login, "HF_HUB_DISABLE_PROGRESS_BARS": "1"}, uv=uv)
 
 
 def install(repo: Path, logs: Path, login: str, port: int = PORT,
             refresh_seconds: float = 60) -> Path:
-    import plistlib
-    import subprocess
-
-    path = plist_path()
-    logs.mkdir(parents=True, exist_ok=True)
-    domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"],
-                   capture_output=True, check=False)
-    with open(path, "wb") as f:
-        plistlib.dump(plist(repo, logs, login, port, refresh_seconds), f)
-    subprocess.run(["launchctl", "bootstrap", domain, str(path)], check=True)
-    return path
+    return launchd.install(plist(repo, logs, require(login), port, refresh_seconds))
