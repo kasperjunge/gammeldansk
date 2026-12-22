@@ -1,8 +1,9 @@
 # Gaps and candidate sources
 
 What the corpus lacks, and where more text could come from. Noted
-22 December 2026. Nothing here is fetched or checked yet. Sizes are
-the publishers' figures; Dynaword figures are Llama 3 tokens, not words.
+22 December 2026. Nothing in the first table is fetched or checked
+yet. Sizes are the publishers' figures; Dynaword figures are Llama 3
+tokens, not words.
 
 ## What we lack
 
@@ -40,6 +41,41 @@ the publishers' figures; Dynaword figures are Llama 3 tokens, not words.
 | [Georg Brandes, *Hovedstrømninger*](https://sprogteknologi.dk/dataset/georg-brandes-hovedstromninger-i-det-19-aarhundredes-litteratur-1872-1890) | Literary criticism | 1872-1890 | Small | CC BY-NC-SA 4.0 | Criticism; non-commercial only |
 | [tidsskrift.dk](https://tidsskrift.dk/index/om_tidsskriftdk) | KB journal portal; some older volumes are digitised | Unknown | Unknown | Per journal | Nonfiction |
 | ENO, newer release | v1.0 from August 2025; ours is revision `d719223` | 1660s-1849 | | CC BY-SA 4.0 | Check which is newer |
+
+## Checked candidates
+
+Checked 22 December 2026 by reading the data, not only the publisher's
+description. Nothing is fetched into the bucket yet.
+
+### Chosen
+
+| Source | What | Years | Size | Terms | Fills |
+|---|---|---|---:|---|---|
+| [Dynaword `kb_administrative_publication`](https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/tree/main/data/kb_administrative_publication) | Det Administrative Bibliotek: law drafts with commentary and commission reports, for example *Udkast til Lov om Aftaler* (1914). Long documents in period spelling | 1896-1920 (the set runs to 2024) | 35 documents, about 14M tokens up to 1920 | CC0 | Law, administrative prose |
+| [Dynaword `danske-taler`](https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/tree/main/data/danske-taler) | Speeches from dansketaler.dk, dated by day. Peaks in 1848-49 and 1864 | 1521-1924; most after 1840 | 429 speeches, 1.75M tokens before 1925 | CC0 | Speeches |
+
+Filter both on the `created` column. Some `danske-taler` rows are
+Rigsdag speeches, so check overlap with Folketingets dokumenter.
+
+### Worth a closer look
+
+| Source | What | Years | Size | Terms | Notes |
+|---|---|---|---:|---|---|
+| [Project Runeberg](https://runeberg.org/katalog.html), Danish works | 688 works with a Danish flag, 605 first dated 1700-1920. Includes *Trap Danmark* 1.-3. edition, *Danmarks Adels Aarbog*, *Naturhistorisk Tidsskrift*, *Morgenstjernen*, novels and pamphlets | Mostly 1840-1920 | A sample of 25 works averaged 50,000 words, so roughly 30M words | Public domain works; Runeberg's own terms apply | Plain text per work from `download.pl?mode=ocrtext&work=<id>`, with light HTML markup. 5 of 25 sampled works returned empty files (multi-volume works). Overlaps with DOD, Danish-PD and our Bricka and Salmonsen |
+| [H.C. Andersen letter base](https://andersen.sdu.dk/service/index.html) | All known letters to, from and about Andersen, in original spelling, from a REST web service (`/service/letters/<id>`) | 1820-1875 | 13,586 letters; about half of a sample had text, up to 800 words each | Pages say "© H.C. Andersen-Centret"; ask before use | Some letters are German. Check overlap with Danmarks Breve |
+| [Slægtsforskernes Bibliotek](https://slaegtsbibliotek.dk/online-lister/alle-online) | 28,602 PDFs: local history, yearbooks, school programmes, trade papers (for example *Dansk Søfartstidende* 1914) | Mixed; 4,187 titles name only years from 1700-1920 | Large; one 1914 volume has 987 pages | Per work; many are modern and protected | PDFs have a text layer, but fraktur pages are garbled (antiqua OCR on fraktur). Needs year metadata and re-OCR. Only Bricka is used today |
+| [Project Gutenberg](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv), all Danish | 84 Danish texts; 74 by authors who died by 1955 | Various | Dynaword's copy is 6.8M tokens | Gutenberg license | We use 13. Small gain |
+| [Moths Ordbog](https://mothsordbog.dk) | Moth's unprinted dictionary, about 100,000 entries | 1686-1715 | | Unknown | No download: the [CLARIN.SI record](https://clarin.si/repository/xmlui/handle/11356/1506) has no files. Ask DSL. Dictionary text, not prose |
+
+### Not taken
+
+- **Danish West Indies newspapers** (*St. Croix Avis* 1865-1882 in
+  Chronicling America, KB's digitised titles such as *Dansk Vestindisk
+  Regierings Avis* 1802-1807). Decided not to use.
+- **timarit.is** (Faroese and Greenlandic papers, for example
+  *Atuagagdliutit* from 1861; *Dimmalætting* from 1878 not confirmed
+  there). Decided not to use.
+- **Dynaword `relig`**: the 1931 Bible translation, outside the period.
 
 ## Decisions needed
 
