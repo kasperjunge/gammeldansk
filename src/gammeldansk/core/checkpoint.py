@@ -20,7 +20,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 from safetensors.numpy import load_file, save_file
@@ -130,6 +130,45 @@ def load(directory: str | Path, verify: bool = True) -> Checkpoint:
     if weights.keys() != m.keys() or m.keys() != v.keys():
         raise ValueError("Checkpoint weights and moments do not match")
     return Checkpoint(weights, m, v, meta)
+
+
+def read_weights(f: BinaryIO) -> dict[str, np.ndarray]:
+    """Weights only from an open model.safetensors, skipping the AdamW moments.
+
+    `f` needs seek and readinto, so a ranged remote file works: the moments
+    (two thirds of the file) are never read. Each tensor is read into its
+    own writable FP32 array.
+    """
+    f.seek(0)
+    size = int.from_bytes(f.read(8), "little")
+    if not 2 <= size <= 100_000_000:
+        raise ValueError("Not a safetensors file")
+    header = json.loads(f.read(size))
+    base = 8 + size
+    out = {}
+    for name, entry in sorted(header.items(),
+                              key=lambda kv: kv[1]["data_offsets"][0]
+                              if kv[0] != "__metadata__" else -1):
+        if name == "__metadata__" or name.startswith((M, V)):
+            continue
+        if entry["dtype"] != "F32":
+            raise ValueError(f"Expected FP32 for {name}")
+        start, end = entry["data_offsets"]
+        x = np.empty(entry["shape"], np.float32)
+        if x.nbytes != end - start:
+            raise ValueError(f"Size of {name} differs from its shape")
+        f.seek(base + start)
+        view = memoryview(x.reshape(-1)).cast("B")
+        got = 0
+        while got < len(view):
+            n = f.readinto(view[got:])
+            if not n:
+                raise ValueError(f"File ends inside {name}")
+            got += n
+        out[name] = _fp32(x, name)
+    if not out:
+        raise ValueError("No weights in the file")
+    return out
 
 
 def verify_equal(a: Checkpoint, b: Checkpoint) -> None:

@@ -2,7 +2,7 @@
 
 Adapters: runs.local (a directory under runs/, for tests, experiments and
 Mac-only runs) and runs.hf_hub (a private HF repo, the source of truth for
-long runs; not implemented yet).
+long runs).
 
 A store keeps two checkpoint slots, latest and best. It is also the lease
 store, so it implements core.lease.LeaseStore.
@@ -43,6 +43,13 @@ class RunStore(Protocol):
         """A local directory holding the checkpoint. May be a cache copy."""
         ...
 
+    def fetch_weights(self, ref: CheckpointRef) -> tuple[dict, dict[str, Any]]:
+        """Weights only (no AdamW moments) and meta.json, for eval and release.
+
+        Leaves no local copy behind.
+        """
+        ...
+
     def put_checkpoint(self, local: Path, step: int, score: float) -> CheckpointRef:
         """Store a verified local checkpoint as latest (and best if better).
 
@@ -57,6 +64,18 @@ class RunStore(Protocol):
     def append_samples(self, step: int, samples: list[dict[str, Any]]) -> None: ...
 
     def append_ledger(self, record: LedgerRecord) -> None: ...
+
+    # Checkpoint evaluations (gd eval). Written without the lease: an eval
+    # is not training, and it may run while a worker holds the run.
+    def put_eval(self, step: int, result: dict[str, Any]) -> str:
+        """Store eval/step-NNNNNN.json and return where it went."""
+        ...
+
+    def read_eval(self, step: int) -> dict[str, Any] | None: ...
+
+    def eval_steps(self) -> list[int]:
+        """Steps that have a stored evaluation, ascending."""
+        ...
 
     def scratch_dir(self) -> Path:
         """Local working space for staging checkpoints. Cleared on start."""

@@ -5,6 +5,7 @@ Layout of runs/<name>/:
 - checkpoints/step-<n>/: at most two, the latest and the best.
 - slots.json: which checkpoints are latest and best, with their SHA-256.
 - metrics.jsonl, samples.jsonl, ledger.jsonl.
+- eval/step-NNNNNN.json: checkpoint evaluations (gd eval).
 - scratch/: staging for checkpoint writes, cleared on start.
 - board/ and logs/ are written by the monitor, not by the store.
 """
@@ -96,6 +97,11 @@ class LocalRunStore:
             raise ValueError("Checkpoint differs from its slot entry")
         return path
 
+    def fetch_weights(self, ref: CheckpointRef) -> tuple[dict, dict[str, Any]]:
+        path = self.fetch_checkpoint(ref)
+        with open(path / ck.WEIGHTS, "rb") as f:
+            return ck.read_weights(f), ck.read_meta(path)
+
     def put_checkpoint(self, local: Path, step: int, score: float) -> CheckpointRef:
         dest = self.root / "checkpoints" / f"step-{step}"
         meta = ck.read_meta(local)
@@ -139,6 +145,20 @@ class LocalRunStore:
 
     def append_ledger(self, record: LedgerRecord) -> None:
         self._append("ledger.jsonl", [record.to_json()])
+
+    def put_eval(self, step: int, result: dict[str, Any]) -> str:
+        path = self.root / "eval" / f"step-{step:06d}.json"
+        path.parent.mkdir(exist_ok=True)
+        self._write_json(path, result)
+        return str(path)
+
+    def read_eval(self, step: int) -> dict[str, Any] | None:
+        path = self.root / "eval" / f"step-{step:06d}.json"
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def eval_steps(self) -> list[int]:
+        return sorted(int(p.stem.removeprefix("step-"))
+                      for p in (self.root / "eval").glob("step-*.json"))
 
     def scratch_dir(self) -> Path:
         path = self.root / "scratch"

@@ -17,6 +17,10 @@ Repo layout:
 - records/<session>/health.jsonl: the last lines of the health log.
 - code/: the wheel and config that cloud workers install (see
   compute.code).
+- eval/step-NNNNNN.json: checkpoint evaluations from `gd eval`. Written
+  without the lease, in one plain commit: a worker's lease write that
+  races it gets 412 and retries (heartbeats retry three times, fenced
+  commits five), so an eval never costs a worker its lease.
 
 Writes:
 - Lease writes are compare-and-swap: create_commit(parent_commit=<the
@@ -259,6 +263,30 @@ class HfHubRunStore:
             raise ValueError("Downloaded checkpoint differs from its slot entry")
         return dest
 
+    def fetch_weights(self, ref: CheckpointRef) -> tuple[dict, dict[str, Any]]:
+        """Weights by ranged reads of the stored model.safetensors.
+
+        Reads the header and the weight bytes only, a third of the file, and
+        writes nothing to disk. The file's SHA-256 can't be checked without
+        the moments; meta.json must name the slot's SHA-256, and the hub
+        serves LFS objects by content hash.
+        """
+        revision, folder = ref.location.split(":", 1)
+        text = self.read_text(f"{folder}/{ck.META}", revision)
+        if text is None:
+            raise ValueError("Checkpoint meta.json is missing")
+        meta = json.loads(text)
+        if meta.get("weights_sha256") != ref.sha256:
+            raise ValueError("Checkpoint meta.json differs from its slot entry")
+        with self._open_remote(f"{self.repo}@{revision}/{folder}/{ck.WEIGHTS}") as f:
+            return ck.read_weights(f), meta
+
+    def _open_remote(self, path: str):
+        from huggingface_hub import HfFileSystem
+
+        fs = HfFileSystem(token=getattr(self.api, "token", None))
+        return fs.open(path, "rb", block_size=16 << 20, cache_type="none")
+
     def put_checkpoint(self, local: Path, step: int, score: float) -> CheckpointRef:
         from huggingface_hub import CommitOperationAdd
 
@@ -407,6 +435,39 @@ class HfHubRunStore:
 
     def append_ledger(self, record: LedgerRecord) -> None:
         self._append("ledger", [record.to_json()])
+
+    def put_eval(self, step: int, result: dict[str, Any], tries: int = 5) -> str:
+        """One unfenced commit of eval/step-NNNNNN.json. Needs no lease."""
+        from huggingface_hub import CommitOperationAdd
+
+        path = f"eval/step-{step:06d}.json"
+        body = json.dumps(result, indent=1, ensure_ascii=False,
+                          allow_nan=False).encode()
+        for attempt in range(tries):
+            if self._commit([CommitOperationAdd(path, body)], f"Eval step {step}",
+                            None) is not None:
+                return f"{self.repo}/{path}"
+            time.sleep(2 ** attempt)
+        raise RuntimeError("Could not commit the evaluation")
+
+    def read_eval(self, step: int) -> dict[str, Any] | None:
+        text = self.read_text(f"eval/step-{step:06d}.json")
+        return json.loads(text) if text else None
+
+    def eval_steps(self) -> list[int]:
+        from huggingface_hub.errors import EntryNotFoundError
+
+        try:
+            tree = self.api.list_repo_tree(self.repo, path_in_repo="eval")
+            names = [e.path.rsplit("/", 1)[-1] for e in tree]
+        except EntryNotFoundError:
+            return []
+        except Exception as exc:  # older hubs raise a plain 404
+            if _status(exc) == 404:
+                return []
+            raise
+        return sorted(int(n[5:-5]) for n in names
+                      if n.startswith("step-") and n.endswith(".json"))
 
     def flush(self) -> None:
         """Push buffered records now (fenced). No-op if nothing is pending."""

@@ -143,3 +143,25 @@ def test_checkpoints_fencing_records_and_retention(repo, tmp_path):
     text = a.read_text(metrics[0])
     assert [int(x.split('"step": ')[1].split(",")[0]) for x in
             text.splitlines()] == [100, 200, 300]
+
+
+def test_eval_results_and_weights_without_the_lease(repo, tmp_path):
+    a = store(repo, tmp_path, "w")
+    _, version = a.read_lease()
+    a.write_lease(None, version)
+    lease = L.acquire(a, "w", 60, time.time())
+    assert lease is not None
+    c = tiny_checkpoint(7, 3)
+    path = a.scratch_dir() / "step-7"
+    ck.save(c, path)
+    a.put_checkpoint(path, 7, 1.0)
+    e = store(repo, tmp_path, "eval")  # holds no lease
+    weights, meta = e.fetch_weights(e.latest_checkpoint())
+    assert meta["step"] == 7
+    np.testing.assert_array_equal(weights["model.embed_tokens.weight"],
+                                  c.weights["model.embed_tokens.weight"])
+    assert e.eval_steps() == []
+    e.put_eval(7, {"step": 7, "validation": {"loss": 1.5}, "text": "Kjøbenhavn"})
+    assert e.eval_steps() == [7] and e.read_eval(7)["text"] == "Kjøbenhavn"
+    # The worker keeps its lease across the eval commit.
+    assert L.heartbeat(a, lease, 60, time.time()) is not None
