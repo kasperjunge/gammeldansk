@@ -27,9 +27,9 @@ tokens, not words.
 
 | Source | What | Years | Size | Terms | Fills |
 |---|---|---|---:|---|---|
-| KB Labs export (`gd corpus kblabs`) | Full text of KB newspapers | 1878-1885 | Unknown; 1850-1877 gave 3x kb-v1 | PDM 1.0 / CC0 | Truncated press |
+| KB Labs export (`gd corpus kblabs`) | Full text of KB newspapers | 1878-1885 | 9,423,019 records (hits, 22 December 2026); about 1.8 B words at the 1850-1877 rate. 1886 and 1887 have no hits | PDM 1.0 / CC0 | Truncated press |
 | [Folketingets dokumenter](https://sprogteknologi.dk/dataset/folketingets-dokumenter-traeningsdata) (Rigsarkivet 14004, also in Dynaword) | Rigsdag and Folketing records | 1848/49-2026 | 2.81B tokens in all; 1,442 Dynaword rows end by 1946 | CC BY 4.0 | Rigsdag 1849-1904. Names are pseudonymised, also in old volumes |
-| [NCC books](https://huggingface.co/datasets/NbAiLab/NCC), Danish part in Dynaword `ncc_books` | OCR books in Danish from the National Library of Norway | Mostly 1800s | 532M tokens | CC0 | Books 1800-1920 |
+| [NCC books](https://huggingface.co/datasets/NbAiLab/NCC), Danish part in Dynaword `ncc_books` | OCR books in Danish from the National Library of Norway | Mostly 1800s | 532M tokens | CC0 | Books 1800-1920. The Danish-printed part is in v0.16 ([v016.md](v016.md)); the rest, about 350 M tokens printed in Norway, waits on the decision below |
 | NCC parliament, Dynaword `ncc_parliament` | Storting proceedings written in Danish | Before about 1907 | 339M tokens | NLOD 2.0 | Debates |
 | [Chronicling America](https://www.loc.gov/collections/chronicling-america/about-this-collection/) | Danish-American newspapers, for example *Den Danske Pioneer* and *Danskeren* | About 1870-1922 | Unknown | Public domain | Newspapers after 1885 |
 | Internet Archive | Danish texts; `science11/catalog.json` stopped at 1883 | 1884-1929 | Unknown | Public domain in the US; check Danish rights per work | Books 1881-1920 |

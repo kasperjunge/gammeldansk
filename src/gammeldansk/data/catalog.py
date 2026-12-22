@@ -27,10 +27,12 @@ V014_GROUPS = {
 V015_GROUPS = {**{k: v for k, v in V014_GROUPS.items()
                   if k not in ("6/early", "9/older")},
                "15/early": V015_EARLY, "15/older": V015_OLDER}
-CATALOGS = {"v014": V014_GROUPS, "v015": V015_GROUPS}
+# v0.16: v0.15 plus the Danish NCC books (docs/corpus/v016.md).
+V016_GROUPS = {**V015_GROUPS, "16/ncc": 45}
+CATALOGS = {"v014": V014_GROUPS, "v015": V015_GROUPS, "v016": V016_GROUPS}
 # Whether `keep` applies the row gate. v0.15 drops it; v0.14 keeps it so
 # earlier runs reproduce.
-GATED = {"v014": True, "v015": False}
+GATED = {"v014": True, "v015": False, "v016": False}
 COLUMNS = ["work_id", "year", "edition_year", "text"]
 SPLITS = ("train", "val", "test")
 

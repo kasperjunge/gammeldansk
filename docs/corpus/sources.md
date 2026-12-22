@@ -2,27 +2,27 @@
 
 ## Originals
 
-The catalog (`45ae893c...`, 6,315 entries) lists:
+The catalog (`5396848a...`, 6,318 entries) lists:
 
 | Prefix | Files | Size | What |
 |---|---:|---:|---|
-| `raw/` | 1,356 | 18.9 GB | Originals in 22 groups (1,268 are small DST statistics files) |
+| `raw/` | 1,359 | 19.9 GB | Originals in 22 groups (1,268 are small DST statistics files) |
 | `raw-corpus/` | 721 | 16.2 GB | The raw corpus, in the dataset repo |
 | `releases/` | 71 | | Release shards v0.1 to v0.14, in the dataset repo |
 | `sources/kblabs-press-1850-1877/` | 673 | 5.9 GB | KB Labs export, 336 months, 11,752,379 records, 2.30 billion words |
 | `sources/kblabs-press-1666-1849/` | 3,155 | 2.6 GB | KB Labs export, 1,577 months, 4,283,990 records, 0.94 billion words |
 | `reconstruction/raatal/aviser/kbrebuild/` | 339 | 7.2 GB | The 1850-1877 export as Parquet (`kbrebuild`) |
 
-`sources/registry.json` records each of the 88 non-statistics originals
+`sources/registry.json` records each of the 91 non-statistics originals
 under `raw/` with its publisher URL and kind:
 
-- `direct` (20): the URL serves the exact bytes, for example the LOAR
+- `direct` (22): the URL serves the exact bytes, for example the LOAR
   ZIP files (`adl.zip`, `dod.zip`, `letters.zip`) and Project Gutenberg
   texts. `gd corpus fetch get` checks the SHA-256.
 - `recompressed` (37): the URL serves a CSV that was stored
   zstd-compressed (kb-v1 newspapers 1850-1885, ENO). A refetch gives the
   same content under a new SHA-256.
-- `assembled` (31): built by a one-off homerepo script from many
+- `assembled` (32): built by a one-off homerepo script from many
   requests (Rigsdag and Landsting sessions, Salmonsen, BHL journals,
   statistics reports, the pre-1850 archive). Only the bucket has them.
 
@@ -62,6 +62,7 @@ before public release.
 | `biography14/bricka.zip` | Bricka, *Dansk biografisk Lexikon* | 1887-1905 | Slægtsforskernes Bibliotek | |
 | `statistics13/reports.zip` | Statistics Denmark, *Statistiske Efterretninger* | 1909-1946 | Statistics Denmark | Reuse with attribution |
 | `statistics/` (634 PDF, 634 JSON) | Statistics Denmark, *Statistiske Meddelelser*, one metadata JSON per PDF | 1900-1946 | Statistics Denmark | Reuse with attribution |
+| `ncc16/ncc_books.parquet`, `ncc16/nbcatalog.jsonl` | NCC books via Dynaword (4,902 OCR books, mostly Norwegian), and one NB catalog record per book. `16/ncc` keeps the 685 printed in Denmark and catalogued as Danish ([v016.md](v016.md)) | 1810s-2020s | Nasjonalbiblioteket, via [Dynaword](https://huggingface.co/datasets/danish-foundation-models/danish-dynaword) | CC0 1.0 |
 | `laws14/eli.zip` | Lovtidende A XML from Retsinformation. 260 of 264 files hold only metadata; left out of v0.14 | 1930-1946 | Civilstyrelsen | Reuse allowed |
 
 New sources and the gaps they would fill: [gaps.md](gaps.md).
