@@ -82,7 +82,7 @@ clean genre.
   instead of per update, or drop the feature. Either way, fail at start
   when the head cannot engage, and log how often it fell back.
 - **Warmup:** 300 updates instead of 150, or run the cheap LR screen
-  first (`configs/step7/lr-100m-*`, about 2.5 hours each).
+  first (`configs/lr/lr-100m-*`, about 2.5 hours each).
 - **Planning:** budget time from the measured 37 s per update on the
   Mac, pauses included.
 - **Checkpoints:** every 200 updates, or upload in the background, to

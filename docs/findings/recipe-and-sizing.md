@@ -3,9 +3,10 @@
 What the Mac mini (M4, 16 GB) measured for the long-run recipe, and why
 [configs/main-100m.toml](../../configs/main-100m.toml) looks the way it
 does. The run is not started. Configs for every experiment below are in
-`configs/step7/`. All runs used `gd experiment` (no checkpoints) on MLX,
-BF16, dataset `879989f` (v0.14), the 512-window validation panel. The
-test split stayed sealed.
+`configs/archive/step7/`; the unrun LR screens are in `configs/lr/`. All
+runs used `gd experiment` (no checkpoints) on MLX, BF16, dataset
+`879989f` (v0.14), the 512-window validation panel. The test split
+stayed sealed.
 
 Scope was cut midway: the LR screens at 100M and 135M and the 50M, 200M
 and 250M probes were dropped. Size and LR for the long run come from
@@ -80,7 +81,7 @@ cooldown.
 
 ## 3. Throughput and memory at 100M (MLX)
 
-Config `configs/step7/size-100m.toml`: width 768, depth 12, 12 query and
+Config `configs/archive/step7/size-100m.toml`: width 768, depth 12, 12 query and
 4 KV heads, head dim 64, FFN 2,304, 107.8M parameters. Context 512,
 64 rows per update. Steady state is the median of the second half of a
 180 s probe, with the GPU to ourselves and the health guard on.
@@ -180,7 +181,7 @@ often than hourly. That is fine.
 
 - **LR at 100M** is not measured. If Kasper wants a check before the
   long run, the cheapest is the first 300 updates at 1e-3 vs 2e-3 (about
-  2.5 hours each on the Mac); the configs are `configs/step7/lr-100m-*`.
+  2.5 hours each on the Mac); the configs are `configs/lr/lr-100m-*`.
 - **3% input noise** when genres repeat: the objectives thread is
   testing noise variants. At 1.8 passes only the smallest genres repeat
   much. Decide from that thread's result.

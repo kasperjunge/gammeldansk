@@ -166,7 +166,7 @@ src/gammeldansk/
   corpus/     sources, build, passages, dedup, publish
   cli.py      gd worker | experiment | board | mac | kaggle | colab | orchestrate
               | status | export | release | eval | corpus
-configs/      runs and experiments
+configs/      runs and experiments (see configs/README.md)
 notebooks/    the Colab worker notebook
 docs/         requirements, architecture, findings, runbooks
 tests/
