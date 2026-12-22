@@ -1,8 +1,9 @@
 # Providers and the orchestrator
 
-How a run moves between the Mac, Kaggle and Colab, how to set each one
-up, and what the handover test showed on 2026-12-21. Run state is
-described in [run-state.md](run-state.md).
+How a run moves between the Mac, Kaggle and Colab, and how to set each
+one up. Run state is described in [run-state.md](run-state.md). Test
+results (handover, Colab, orchestrator):
+[findings/verification.md](../findings/verification.md).
 
 ## How a cloud worker gets the code
 
@@ -112,14 +113,6 @@ If another worker holds the run, it asks for a handover and waits up to
 cell. Status comes from the lease: Colab is "running" while a `colab:`
 holder has a live lease, and "lost" when that lease expired.
 
-Checked on 2026-12-21, locally, not on Colab: the generated notebook's
-cells ran in a throwaway venv on CPU against throwaway private run and
-control repos. With `RUN` empty it took the run from `next.json` and
-trained; killed mid-run, `gd status` showed `lost` 71 s after the last
-heartbeat (60 s test lease); `gd orchestrate --dry-run` chose the Mac
-and blocked Colab; a second start resumed from step 500 and finished at
-3,000. The gist link answers 200 without a GitHub login.
-
 ## Lease timing for cloud workers
 
 - Cloud workers run with `--lease-seconds 300` (`CLOUD_LEASE_SECONDS`).
@@ -170,52 +163,9 @@ Flags: `--dry-run` (decide and notify, start nothing), `--once`,
 `tech.gammeldansk.orchestrator.<run>`, logs in `runs/orchestrator/`).
 State: `runs/orchestrator/<run>.json`.
 
-Checked on 2026-12-21:
-- Unit tests with fake providers: start on no lease, quota floor, takeover
-  from the Mac, error block and reset, Colab link timeout, dry run, done.
-- Real run, Mac provider: one poll started the launchd worker, the next
-  saw `mac` hold the lease, then `done at step 300`. The worker exited 0
-  and launchd didn't restart it.
-- `--install` ran under launchd and polled. A dry run on an unfinished
-  run chose Kaggle before the Kaggle gate existed, then the Mac with it.
+## Kaggle smoke test
 
-## Handover test, 2026-12-21
-
-Kaggle couldn't run (no GPU, no internet, no secret; see Setup), so the
-protocol was tested as the brief allows: two local workers through the
-hf_hub store. Config `configs/tiny-hub.toml`: 2.2M parameters, real data
-from `Juunge/gammeldansk-development@879989f`, 3,000 steps, heartbeat
-5 s.
-
-- Segment 1, `mac`, MLX BF16: steps 1 to 251. Handover requested by the
-  notebook worker, final checkpoint at 251, release.
-- Segment 2, `colab` (the Colab notebook run locally), torch MPS BF16:
-  resumed at 251 (check loss 7.42447 vs 7.42417 saved by MLX), steps 252
-  to 501. Yielded to the Mac.
-- Segment 3, `mac`, MLX: resumed at 501 (7.02968 vs 7.02963), steps 502
-  to 3,000.
-
-Against an uninterrupted MLX run of the same config:
-
-| Check | Result |
-|---|---|
-| Steps trained | 1 to 3,000, none missing or repeated |
-| Batch hash (data order) | equal on 3,000 of 3,000 steps |
-| Learning rate, head mode | equal on 3,000 of 3,000 steps |
-| Loss, steps 1 to 251 (same backend) | identical |
-| Mean loss 252 to 261 (torch) | 7.1872 vs 7.1874 |
-| Mean loss 502 to 511 (back on MLX) | 6.6264 vs 6.6270 |
-| Mean loss 2,991 to 3,000 | 5.5499 vs 5.5517 |
-| Validation loss at 3,000 | 6.1941 vs 6.1923 |
-
-Board after `gd board sync`: one `tiny-hub` run, 300 training-loss
-points at steps 10 to 3,000 in order, provider 1 → 3 at step 260 and
-3 → 1 at step 510. The run repo was deleted afterwards; its board
-events stay in `runs/board/tiny-hub/`.
-
-### Kaggle smoke test
-
-A short kernel with the wheel embedded and no secrets showed the same
+A short kernel with the wheel embedded and no secrets showed the Setup
 problem: `torch 2.11.0+cpu`, no CUDA, no DNS. The CUDA path (FP16 on T4,
 BF16 on Ampere) is therefore not yet run on a real GPU. Once the setup
 above passes, run the real handover with the orchestrator:

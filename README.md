@@ -32,6 +32,8 @@ Findings:
   first main-100m run taught us and what changes for the next run.
 - [objectives.md](docs/findings/objectives.md): input noise and span
   corruption experiments.
+- [verification.md](docs/findings/verification.md): test results for
+  resume, backend parity, handover, Colab, orchestrator and eval.
 
 Corpus:
 - [corpus](docs/corpus/README.md): the corpus pipeline (`gd corpus`),
