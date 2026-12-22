@@ -35,8 +35,9 @@ def render(c: RunConfig, meta: dict, *, repo_id: str | None = None,
     total = sum(g.weight for g in c.data.genres)
     params = c.model.parameter_count()
     step, targets = int(meta["step"]), int(meta.get("targets", 0))
+    name = (repo_id.rsplit("/", 1)[-1] if repo_id
+            else f"Gammeldansk {params / 1e6:.0f}M ({c.name}, step {step})")
     repo_id = repo_id or "path/to/this/folder"
-    name = repo_id.rsplit("/", 1)[-1]
     lines = [
         "---",
         "language:",
@@ -83,14 +84,15 @@ def render(c: RunConfig, meta: dict, *, repo_id: str | None = None,
         "|---|---:|---|",
     ]
     for g in c.data.genres:
-        parts = []
+        spans: dict[str, list[int]] = {}  # one entry per source, years merged
         for s in g.shards:
-            e = shards[s]
-            a, b = e["years"]
-            parts.append(f"{e['what']} ({a}-{b})")
-        unique = list(dict.fromkeys(parts))
+            a, b = shards[s]["years"]
+            span = spans.setdefault(shards[s]["what"], [a, b])
+            span[:] = [min(span[0], a), max(span[1], b)]
+        parts = [f"{what} ({a}-{b})"
+                 for what, (a, b) in sorted(spans.items(), key=lambda x: x[1])]
         lines.append(f"| {g.name} | {100 * g.weight / total:.0f} % | "
-                     + "; ".join(unique) + " |")
+                     + "; ".join(parts) + " |")
     if sources.get("revision") and sources["revision"] != c.data.revision:
         lines += ["", f"Note: the source years were read at revision "
                   f"`{sources['revision'][:7]}`, not at the run's revision."]

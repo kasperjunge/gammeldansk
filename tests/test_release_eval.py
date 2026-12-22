@@ -154,6 +154,9 @@ def test_release_loads_in_transformers_and_matches_our_model(tmp_path, tok):
     names = {p.name for p in out.iterdir()}
     assert {"config.json", "model.safetensors", "tokenizer.json",
             "tokenizer_config.json", "README.md", "gammeldansk.json"} <= names
+    assert json.loads((out / "config.json").read_text())["use_cache"] is True
+    tok_cfg = json.loads((out / "tokenizer_config.json").read_text())
+    assert tok_cfg["tokenizer_class"] == "PreTrainedTokenizerFast"
     from safetensors import safe_open
 
     with safe_open(out / "model.safetensors", "np") as f:
@@ -240,6 +243,8 @@ def test_card_for_main_run_names_period_and_sources():
     c = config.load(REPO / "configs" / "main-100m.toml")
     text = card.render(c, {"step": 300, "targets": 39321600})
     assert "1666 to 1946" in text and "107.8M parameters" in text
+    assert "# Gammeldansk 108M (main-100m, step 300)" in text
+    assert text.count("Rigsdagstidende") == 1  # one entry per source
     assert "Salmonsens Konversationsleksikon" in text and "ENO" in text
     assert "—" not in text  # no em dashes
 

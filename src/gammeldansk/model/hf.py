@@ -68,6 +68,9 @@ def export(spec: ModelSpec, weights: dict[str, np.ndarray], out: str | Path,
     """Write a standard HF model folder that AutoModelForCausalLM can load."""
     out = Path(out)
     model = build(spec, weights)
+    # Training runs without a KV cache; users generating text want one.
+    model.config.use_cache = True
+    model.generation_config.use_cache = True
     model.save_pretrained(out, safe_serialization=True)
     if tokenizer_file is not None:
         from transformers import PreTrainedTokenizerFast
@@ -77,6 +80,13 @@ def export(spec: ModelSpec, weights: dict[str, np.ndarray], out: str | Path,
                                       eos_token="<|endoftext|>",
                                       pad_token="<|endoftext|>")
         tok.save_pretrained(out)
+        # transformers 5 writes its own class name; 4.x only knows this one.
+        cfg_path = out / "tokenizer_config.json"
+        cfg = json.loads(cfg_path.read_text())
+        cfg["tokenizer_class"] = "PreTrainedTokenizerFast"
+        cfg.pop("backend", None)
+        cfg["model_max_length"] = spec.max_positions
+        cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
     if meta is not None:
         (out / "gammeldansk.json").write_text(json.dumps(meta, indent=1))
     return out
