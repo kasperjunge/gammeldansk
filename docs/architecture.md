@@ -26,7 +26,7 @@ training loop never imports an adapter.
 |---|---|---|
 | `Backend` | Build the model from a `ModelSpec`, run train and eval steps, convert state to and from the portable checkpoint | `mlx` (Apple Silicon), `torch` (CUDA; MPS and CPU for tests) |
 | `TextSource` | Stream documents from a pinned dataset revision, from a cursor | `hf_parquet` |
-| `RunStore` | Read and write run state: checkpoints, lease, metrics, samples, ledger | `hf_hub` (with a small local cache), `local` (tests and experiments) |
+| `RunStore` | Read and write run state: checkpoints, lease, metrics, samples, ledger, checkpoint evals; weights-only reads for eval and release | `hf_hub` (with a small local cache), `local` (tests and experiments) |
 | `Provider` | Start, stop and inspect a worker somewhere, and report remaining quota | `mac` (launchd), `kaggle` (Kaggle API), `colab` (gist notebook, started by an agent), future services |
 | `Board` | Show metrics and samples | `tensorboard` (on the Mac, synced from the RunStore) |
 | `Notifier` | Tell Kasper when something happens | log line, macOS notification; phone push to be chosen |
@@ -117,6 +117,22 @@ gd orchestrate
   - generated text.
 - Health stats stay in logs.
 
+## Evaluation and release
+
+- **`gd eval`** (CPU, any time, no lease): reads a checkpoint's weights
+  by ranged reads (no AdamW moments, nothing on disk), scores the
+  worker's validation panel (512 windows) and continues 18 period prompts
+  (`eval/prompts-v1.toml`). The result goes to `eval/step-NNNNNN.json`
+  in the run's repo, and the board shows it as `checkpoint eval/*`.
+  The orchestrator can start it on new checkpoints (`--eval-every`,
+  off by default).
+- **`gd release`**: the same weights as a standard HF folder
+  (`Qwen3ForCausalLM`, tokenizer, model card for historians), checked
+  against our model in transformers before an optional private upload.
+  Public only with `--public`.
+- Both use `model.hf.CausalLM`, the transformers network in FP32 on the
+  CPU. Steps: [runbooks/release-and-eval.md](runbooks/release-and-eval.md).
+
 ## Corpus
 
 Corpus code lives here too, as a pipeline of plain steps:
@@ -137,15 +153,16 @@ Details, commands and the reproduction check:
 src/gammeldansk/
   core/       config, schedule, batch plan, checkpoint format, lease, ledger
   data/       TextSource port, HF adapter, tokenizer, genre lanes, packing
-  model/      ModelSpec, HF export
+  model/      ModelSpec, HF export, CPU model, release and model card
   backends/   Backend port, mlx/, torch/
   train/      worker loop and checks
-  eval/       panels, bits per byte, samples, OCR and quality evaluation
+  eval/       panels, bits per byte, samples, checkpoint eval and prompts
   runs/       RunStore port, hf_hub and local adapters
   compute/    Provider port, mac/, kaggle/, colab/, orchestrator
   monitor/    Board, health guard, Notifier
   corpus/     sources, build, passages, dedup, publish
   cli.py      gd worker | experiment | board | mac | kaggle | colab | orchestrate
+              | status | export | release | eval | corpus
 configs/      runs and experiments
 notebooks/    the Colab worker notebook
 docs/         requirements, architecture, findings, runbooks

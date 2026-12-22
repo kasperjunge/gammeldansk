@@ -23,6 +23,7 @@ others. Retention and deletion are per repo too.
 | `records/<session>/ledger-NNNN.jsonl` | One ledger record per segment |
 | `records/<session>/health.jsonl` | The last 200 health lines (Mac only) |
 | `code/` | The wheel and config cloud workers install |
+| `eval/step-NNNNNN.json` | Checkpoint evals from `gd eval`, written without the lease ([release-and-eval.md](release-and-eval.md)) |
 
 A session is one worker start: `<UTC time>-<provider>-<random>`. A
 records part closes at about 1 MB and the next one starts.

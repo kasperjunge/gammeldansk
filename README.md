@@ -19,6 +19,9 @@ Runbooks:
   retention, the board and the tokenizer.
 - [providers.md](docs/runbooks/providers.md): Kaggle, Colab, adding a
   provider, the orchestrator and the handover test.
+- [release-and-eval.md](docs/runbooks/release-and-eval.md): `gd eval`
+  (period prompts and validation loss on the CPU while a run trains) and
+  `gd release` (HF model folder with a model card, private uploads).
 - [agent-babysitting.md](docs/runbooks/agent-babysitting.md): for agents:
   start Colab in a browser, poll `gd status`, decide on each verdict.
 - [recipe-and-sizing.md](docs/findings/recipe-and-sizing.md): step 7
