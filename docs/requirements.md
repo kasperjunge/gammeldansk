@@ -21,7 +21,7 @@ The model is useful in two ways:
 |---|---|---|
 | Bits per byte, overall and by genre | Sealed test split | Lower than general models 5–10x larger (e.g. Qwen3-0.6B, open Danish models) |
 | OCR correction: character error rate before and after | Small human-corrected set | Clear reduction |
-| Quality scoring: rank correlation between model loss and human ratings | Existing human quality labels (eval500) | Useful as a corpus filter |
+| Quality scoring: rank correlation between model loss and human ratings | Human quality ratings, to be collected | Useful as a corpus filter |
 | Period persona: anachronism rate and human ratings of period voice | Fixed set of historian questions | Later stage, defined before the work starts |
 
 Bits per byte is the headline metric, because it is comparable
