@@ -6,7 +6,7 @@ The catalog (`5396848a...`, 6,318 entries) lists:
 
 | Prefix | Files | Size | What |
 |---|---:|---:|---|
-| `raw/` | 1,359 | 19.9 GB | Originals in 22 groups (1,268 are small DST statistics files) |
+| `raw/` | 1,359 | 19.9 GB | Originals in 23 groups (1,268 are small DST statistics files) |
 | `raw-corpus/` | 721 | 16.2 GB | The raw corpus, in the dataset repo |
 | `releases/` | 71 | | Release shards v0.1 to v0.14, in the dataset repo |
 | `sources/kblabs-press-1850-1877/` | 673 | 5.9 GB | KB Labs export, 336 months, 11,752,379 records, 2.30 billion words |
