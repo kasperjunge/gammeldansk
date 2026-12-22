@@ -12,7 +12,7 @@ from functools import cached_property
 
 import pyarrow.parquet as pq
 
-from .catalog import CATALOGS, COLUMNS, SPLITS, keep, shard_path
+from .catalog import CATALOGS, COLUMNS, GATED, SPLITS, keep, shard_path
 
 
 class HfParquetSource:
@@ -20,6 +20,7 @@ class HfParquetSource:
                  attempts: int = 5):
         self.repo, self.revision, self.attempts = repo, revision, attempts
         self.groups = CATALOGS[catalog]
+        self.gate = GATED[catalog]
 
     @cached_property
     def _fs(self):
@@ -54,6 +55,7 @@ class HfParquetSource:
         if split not in SPLITS:
             raise ValueError(f"Unknown split {split}")
         table = self.read_table(shard, group)
-        rows = [(r["work_id"], r["text"]) for r in table.to_pylist() if keep(r, split)]
+        rows = [(r["work_id"], r["text"]) for r in table.to_pylist()
+                if keep(r, split, self.gate)]
         del table
         return rows
