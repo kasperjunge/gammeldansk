@@ -18,6 +18,19 @@ from typing import Any
 LABEL = "tech.gammeldansk.worker"
 
 
+def find_uv() -> str:
+    """Absolute path to uv. launchd jobs get a minimal PATH without
+    ~/.local/bin, so a bare "uv" fails with EX_CONFIG (78)."""
+    found = os.environ.get("UV") or shutil.which("uv")
+    if found:
+        return str(Path(found).resolve())
+    for candidate in (Path.home() / ".local/bin/uv", Path("/opt/homebrew/bin/uv"),
+                      Path("/usr/local/bin/uv"), Path.home() / ".cargo/bin/uv"):
+        if candidate.exists():
+            return str(candidate)
+    raise FileNotFoundError("uv not found; set UV to its absolute path")
+
+
 def label(run: str) -> str:
     return f"{LABEL}.{run}"
 
@@ -29,7 +42,7 @@ def plist(run: str, config_path: str, repo: str | Path, runs_dir: str | Path,
     return {
         "Label": label(run),
         "ProgramArguments": [
-            uv or shutil.which("uv") or "uv", "run", "--project", str(repo),
+            uv or find_uv(), "run", "--project", str(repo),
             "--extra", "mlx", "--extra", "torch", "gd", "worker",
             "--run", str(Path(config_path).resolve()),
             "--runs-dir", str(runs_dir), "--provider", "mac",
@@ -116,7 +129,7 @@ def install_orchestrator(run: str, config_path: str, repo: str | Path,
     spec = {
         "Label": name,
         "ProgramArguments": [
-            uv or shutil.which("uv") or "uv", "run", "--project", str(repo),
+            uv or find_uv(), "run", "--project", str(repo),
             "--extra", "kaggle", "gd", "orchestrate",
             "--run", str(Path(config_path).resolve()), "--runs-dir", str(runs_dir),
             "--interval", str(int(interval)),
