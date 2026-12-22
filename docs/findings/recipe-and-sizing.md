@@ -2,11 +2,12 @@
 
 What the Mac mini (M4, 16 GB) measured for the long-run recipe, and why
 [configs/main-100m.toml](../../configs/main-100m.toml) looks the way it
-does. The run is not started. Configs for every experiment below are in
-`configs/archive/step7/`; the unrun LR screens are in `configs/lr/`. All
-runs used `gd experiment` (no checkpoints) on MLX, BF16, dataset
-`879989f` (v0.14), the 512-window validation panel. The test split
-stayed sealed.
+does. Written before main-100m started; what the run showed since is
+in [main-100m-lessons.md](main-100m-lessons.md). Configs for every
+experiment below are in `configs/archive/step7/`; the unrun LR screens
+are in `configs/lr/`. All runs used `gd experiment` (no checkpoints) on
+MLX, BF16, dataset `879989f` (v0.14), the 512-window validation panel.
+The test split stayed sealed.
 
 Scope was cut midway: the LR screens at 100M and 135M and the 50M, 200M
 and 250M probes were dropped. Size and LR for the long run come from
@@ -160,7 +161,7 @@ run logs coverage per genre.
 | Checks | eval every 50 updates, samples every 500, checkpoint every 100 | 100 updates is 45 to 52 min on the Mac, so a crash loses under 1 hour |
 | Lease | heartbeat 60 s, lease 600 s | |
 | Providers | mac, kaggle, colab | Mac first |
-| Data | v0.15, marked `TODO-v015` | Not published yet. The config cannot start until the revision and catalog are filled in |
+| Data | v0.15 (`0ffde66`, catalog `v015`) | Published 22 December 2026; see [v015.md](../corpus/v015.md) |
 
 Expected duration on the Mac alone: 11,520 sampled updates at 26.8 s
 plus 3,840 full updates at 31.0 s = 119 hours, plus about 3% for checks:
