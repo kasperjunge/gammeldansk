@@ -50,8 +50,8 @@ training loop never imports an adapter.
 - **Lease:** a small file in the RunStore naming the holder,
   refreshed by heartbeat (also from a thread during evaluation and
   uploads). A worker may train only while it holds the lease. An expired
-  lease that nobody took is renewed by its holder. Writes go through compare-and-swap on the HF
-  revision, so two workers can't both win. A challenger can ask the
+  lease that nobody took is renewed by its holder. Writes go through
+  compare-and-swap on the HF revision, so two workers can't both win. A challenger can ask the
   holder to hand over (`yield_to`); the holder saves and releases at its
   next heartbeat.
 - **Ledger:** one record per experiment or run segment, with
@@ -60,7 +60,7 @@ training loop never imports an adapter.
 ## Worker (runs on any provider)
 
 ```
-gd worker --run <name>
+gd worker --run <config>
   acquire lease (or exit)
   load latest checkpoint from RunStore (or initialise)
   pick backend for this hardware
@@ -180,19 +180,9 @@ tests/
 - `train` imports `core` and the ports, never an adapter.
 - Adapters are chosen in `cli/`.
 
-## Build order
+## Status
 
-1. Skeleton: package, `uv.lock`, CLI, `core` with tests (config,
-   schedule, batch plan, checkpoint format, lease).
-2. Backends: MLX and PyTorch from one `ModelSpec`. Parity test: same
-   weights give the same loss. Checkpoint round trip MLX → PyTorch →
-   MLX.
-3. Worker with `local` RunStore and Mac provider. Small run end to
-   end, including a crash and resume.
-4. `hf_hub` RunStore and lease. The board syncs from HF.
-5. Kaggle and Colab providers, then the orchestrator. Test a handover:
-   Mac → Kaggle → Mac on a small model.
-6. Corpus port, once the active dataset work in homerepo reaches a
-   stable point.
-7. Recipe check at small scale, then sizing for 100–135M, then the
-   long run.
+The build steps are done: core, both backends, the worker, the hub
+store and lease, the providers and orchestrator, the corpus port, and
+the recipe check. The long run main-100m started on 22 December 2026
+([findings/main-100m-lessons.md](findings/main-100m-lessons.md)).

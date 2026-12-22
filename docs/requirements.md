@@ -70,8 +70,9 @@ chosen.
 ## Data
 
 - **Corpus pipeline:** sources go to the raw corpus, then through
-  filtering and dedup to a versioned dataset on Hugging Face. It lives
-  in this repo.
+  dedup (no quality filters, see
+  [corpus/minimal-filtering.md](corpus/minimal-filtering.md)) to a
+  versioned dataset on Hugging Face. It lives in this repo.
 - **Streaming:** training streams from a pinned dataset revision.
   Nothing large lives on local disk.
 - **Mixing:** genres are mixed well. Long works must not dominate a
