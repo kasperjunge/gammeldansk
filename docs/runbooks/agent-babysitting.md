@@ -5,7 +5,8 @@ accounts, and a shell in this repo on the Mac mini. It covers starting
 workers, watching a run, and what to do when a session ends. Background:
 [providers.md](providers.md) and [run-state.md](run-state.md).
 
-`<run>` below is a config path (`configs/x.toml`) or a run name.
+`<run>` below is a config path (`configs/x.toml`). `gd status`,
+`gd colab`, `gd eval` and `gd release` also take a run name.
 
 ## Never
 
@@ -77,8 +78,8 @@ Disconnect and delete runtime.
 ## Start Kaggle
 
 Kaggle has an API, so no browser is needed once it is set up. It is not
-set up yet: phone verification and the `HF_WRITE_TOKEN` secret are
-pending ([providers.md](providers.md), Kaggle setup). Until
+set up until its preflight passes ([providers.md](providers.md), Kaggle
+setup: phone verification and the HF token dataset). Until
 `providers.kaggle.preflight_ok` is true in `gd status`, skip Kaggle.
 
 When it is ready:

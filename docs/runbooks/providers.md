@@ -15,7 +15,7 @@ Kaggle and Colab run the same bootstrap.
 
 ## Adding a provider
 
-1. Write an adapter in `compute/<name>/` with `start(config_path)`,
+1. Write an adapter in `compute/<name>.py` with `start(config_path)`,
    `stop(run)`, `status(run)` and `quota_seconds()` (see
    `compute/port.py`). `start` returns a dict; a manual provider returns
    `{"link": ...}` and sets `manual = True`.
@@ -50,8 +50,7 @@ and a lease release.
   from `runs/providers/kaggle-usage.jsonl`. Zero until a preflight has
   passed.
 - No automatic retry. After an error the orchestrator blocks Kaggle
-  until `gd orchestrate --run <x> --reset kaggle`. The old 350M retry
-  job (`dk.gammeldansk.kaggle350`) stays disabled.
+  until `gd orchestrate --run <x> --reset kaggle`.
 
 ### Setup (once)
 
@@ -61,16 +60,19 @@ and a lease release.
    kernels with no GPU and no internet. That is the state on
    2026-12-21: the quota shows `hasEverRun: false`, and every test
    session ran on `torch 2.11.0+cpu` with DNS failing.
-3. Open `https://www.kaggle.com/code/kasperjunge/gammeldansk-worker/edit`,
-   Add-ons > Secrets, and attach `HF_WRITE_TOKEN` (an HF token with
-   write access to Juunge). Secrets attach per notebook; this one is new.
+3. Upload the HF token (write access to Juunge) to the private dataset
+   `kasperjunge/gd-worker-config`:
+   `uv run --extra kaggle gd kaggle token --token-file <file>`. The kernel
+   reads it as a dataset source. Kaggle secrets don't reach kernel
+   versions pushed through the API (400 from the secrets service,
+   2026-12-22), so the `HF_WRITE_TOKEN` secret is only a fallback.
 4. Check: `uv run --extra kaggle gd kaggle preflight --run configs/<x>.toml`.
    It uses about a minute of GPU quota and must print
    `"gpu": "ok", "net": "ok", "secret": "present", "hf": "ok"`. The
    result is saved in `runs/providers/kaggle-preflight.json`; until it
    passes, the orchestrator skips Kaggle.
 
-Other commands: `gd kaggle start|status|quota --run <x>`.
+Other commands: `gd kaggle start|status|quota --run <x>`, `gd kaggle token`.
 
 ## Colab
 
@@ -129,11 +131,11 @@ and blocked Colab; a second start resumed from step 500 and finished at
   `--lost-cooldown` (3600 s), and starts the next provider in the order
   at its next poll. With a 120 s poll, that is at most about 7 minutes
   after the last heartbeat.
-- Heartbeats run between training steps, not during an eval or a
-  checkpoint upload. A pause longer than the lease's remaining time
-  loses the lease: the worker stops without a final checkpoint and the
-  next one resumes from the last. For large models, raise
-  `LEASE_SECONDS` so it covers a checkpoint upload.
+- Heartbeats run between training steps, and a thread keeps
+  heartbeating during evaluation and checkpoint uploads. A worker that
+  still loses its lease (for example a network outage longer than the
+  lease) stops without a final checkpoint, and the next one resumes from
+  the last.
 
 ## Babysitting
 
@@ -159,8 +161,8 @@ availability and a verdict (`healthy`, `stalled`, `lost`, `starting`,
   unused Colab link blocks Colab for 6 h. A provider that errors or
   never takes the lease is blocked until `--reset <provider>`.
 - It notifies on every change: holder, provider states, starts, blocks,
-  done, and a lost lease (see Lease timing above). Notifiers: the JSON log line and a macOS notification
-  (osascript; `--quiet` turns it off). A phone push service comes later
+  done, and a lost lease (see Lease timing above). Notifiers: the JSON
+  log line and a macOS notification (osascript; `--quiet` turns it off). A phone push service comes later
   as one more `Notifier` adapter.
 
 Flags: `--dry-run` (decide and notify, start nothing), `--once`,

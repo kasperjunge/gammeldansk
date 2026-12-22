@@ -108,13 +108,12 @@ Local disk: a worker holds at most one checkpoint. A resume downloads to
   stay as extra groups.
 - `uv run gd board serve` runs TensorBoard on 127.0.0.1:6006 and syncs
   every 300 s. It answers only requests whose `Tailscale-User-Login`
-  header equals `GD_LOGIN` (403 otherwise), as the old homerepo server
-  did.
+  header equals `GD_LOGIN` (403 otherwise).
 - launchd: `GD_LOGIN=<owner's Tailscale login> uv run gd board install`
   writes `~/Library/LaunchAgents/tech.gammeldansk.board.plist`
   (KeepAlive) and starts it. Logs: `runs/board/.logs/`.
 - Tailscale serve maps `https://kaspers-mac-mini.tail3c80d1.ts.net:8445`
-  to `127.0.0.1:6006`. That mapping is unchanged.
+  to `127.0.0.1:6006`.
 
 ## Dashboard
 
@@ -133,16 +132,9 @@ Local disk: a worker holds at most one checkpoint. A resume downloads to
 - Tailscale serve maps `https://kaspers-mac-mini.tail3c80d1.ts.net:8446`
   to `127.0.0.1:6007`. The page links to the board on port 8445.
 
-The old job `dk.gammeldansk.tensorboard` (homerepo
-`gd_tensorboard.py`) was unloaded and its plist deleted on 2026-12-21.
-The URL answered 200 with the new server, and 403 without the header or
-with another login.
-
 ## Tokenizer
 
 The pinned 32K tokenizer is in its own private repo,
 `Juunge/gammeldansk-tokenizer@d548e5a435a6769a833de2e842fceeb463b4a068`,
-SHA-256 `1906dfb1…9017573`, copied from
-`Juunge/gammeldansk-350m@23f68864`. Nothing reads the 350m repo now. The
-recipe hash counts the tokenizer by its SHA-256 only, so moving it again
+SHA-256 `1906dfb1…9017573`. The recipe hash counts the tokenizer by its SHA-256 only, so moving it again
 doesn't break resume.

@@ -7,7 +7,7 @@ end-to-end check showed on 2026-12-21.
 
 ```
 uv sync --all-extras
-uv run pytest            # unit tests, about 5 s
+uv run pytest            # unit tests, about 25 s
 ```
 
 The HF token must already be configured through `huggingface_hub`. The
@@ -43,8 +43,10 @@ Useful worker flags:
 
 `runs/` is gitignored. For a run named `<name>`:
 
-- `runs/<name>/checkpoints/`: at most two, latest and best. Older ones are
-  deleted as soon as a newer one is stored and verified.
+- `runs/<name>/checkpoints/`: local-store runs (tests, tiny, experiments
+  with `--save-checkpoints`) keep at most two, latest and best. Older
+  ones are deleted as soon as a newer one is stored and verified. Hub
+  runs keep at most one checkpoint locally ([run-state.md](run-state.md)).
 - `runs/<name>/scratch/`: staging for checkpoint writes. Cleared when a
   worker starts and when it exits.
 - `runs/<name>/board/`: TensorBoard events.

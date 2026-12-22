@@ -41,8 +41,7 @@ worker's checkpoint save is its own memory peak (see "First real eval").
 
 The board (`gd board sync`) shows each result as
 `5 checkpoint eval/validation loss`, `5 checkpoint eval/bits per byte`
-and a text entry `5 checkpoint eval/period prompts`. The board service picks this
-up after its next restart with the new code.
+and a text entry `5 checkpoint eval/period prompts`.
 
 Measured on the Mac mini during the main-100m run, step 300: see
 "First real eval" below. Use `--windows 64` for a quick look (about
