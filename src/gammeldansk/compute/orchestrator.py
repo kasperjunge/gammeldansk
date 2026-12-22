@@ -31,6 +31,11 @@ loop. A manual start (Colab link) that doesn't take the lease within the
 grace period blocks that provider for six hours.
 
 Dry run: decide and notify, but start nothing.
+
+Checkpoint evals (opt-in, off by default): with an `eval_trigger`
+(compute.eval_trigger, `gd orchestrate --eval-every N`), each poll
+passes the latest checkpoint step to it, and it starts `gd eval` when a
+new checkpoint is due.
 """
 
 from __future__ import annotations
@@ -72,8 +77,9 @@ class Orchestrator:
                  *, dry_run: bool = False, clock: Callable[[], float] = time.time,
                  log: Callable[[str], None] = print,
                  lost_cooldown: float = LOST_COOLDOWN,
-                 runs_dir: str | Path | None = None):
+                 runs_dir: str | Path | None = None, eval_trigger=None):
         self.c, self.config_path, self.store = config, config_path, store
+        self.eval_trigger = eval_trigger
         self.providers, self.notifier = providers, notifier
         self.state_path, self.dry_run = Path(state_path), dry_run
         self.clock, self.log = clock, log
@@ -251,6 +257,10 @@ class Orchestrator:
                                      "provider": d.provider, "reason": d.reason,
                                      "step": d.info.get("step"),
                                      "holder": d.info.get("holder")}))
+                if self.eval_trigger and self.eval_trigger.check(d.info.get("step")):
+                    self.log(json.dumps({"event": "eval_started",
+                                         "step": d.info.get("step")}))
+                    self._save()
             except Exception as exc:
                 self.log(json.dumps({"event": "poll_error",
                                      "error": type(exc).__name__,

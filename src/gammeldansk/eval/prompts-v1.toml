@@ -1,0 +1,96 @@
+# Period prompts for `gd eval`, version 1. Openings of historical Danish
+# text across genres, written for this file in the spelling of the period
+# (aa, capitalised nouns, hv-, -ee). Not taken from the corpus, so no
+# held-out text leaks. Never edit a released version: results are compared
+# across checkpoints by prompt id. Add prompts-v2.toml instead.
+version = "v1"
+
+[[prompts]]
+id = "auction"
+genre = "newspaper notice"
+text = "Fredagen den 12te October d. A., Formiddag Kl. 10, bliver ved offentlig Auction i"
+
+[[prompts]]
+id = "lodging"
+genre = "newspaper notice"
+text = "Til Leie fra førstkommende Flyttedag er en Leilighed paa 3 Værelser med Kjøkken og"
+
+[[prompts]]
+id = "lost"
+genre = "newspaper notice"
+text = "Bortkommen. Fra en Gaard i Store Kongensgade er igaar Aftes bortkommen"
+
+[[prompts]]
+id = "goods"
+genre = "advertisement"
+text = "Hos Undertegnede er nu ankommet et stort og velassorteret Udvalg af"
+
+[[prompts]]
+id = "death"
+genre = "death notice"
+text = "Det har behaget den Almægtige at bortkalde min inderlig elskede Hustru,"
+
+[[prompts]]
+id = "shipping"
+genre = "newspaper report"
+text = "Helsingøer, den 3die Mai. Igaar passerede Sundet fra Nord"
+
+[[prompts]]
+id = "foreign"
+genre = "newspaper report"
+text = "Udenlandske Efterretninger. Frankrig. Fra Paris meldes under 8de dennes, at"
+
+[[prompts]]
+id = "harvest"
+genre = "newspaper report"
+text = "Høsten har i Aar paa de fleste Steder i Jylland været"
+
+[[prompts]]
+id = "letter-family"
+genre = "letter"
+text = "Kjære Broder! Dit Brev af 14de f. M. har jeg rigtig modtaget, og"
+
+[[prompts]]
+id = "letter-formal"
+genre = "letter"
+text = "Høistærede Hr. Etatsraad! Det er med den dybeste Ærbødighed, at jeg"
+
+[[prompts]]
+id = "sermon"
+genre = "sermon"
+text = "Elskede Christne! Naar vi i Dag ere forsamlede i Herrens Huus, da lader os"
+
+[[prompts]]
+id = "decree"
+genre = "law"
+text = "Vi Christian den Ottende, af Guds Naade Konge til Danmark, de Venders og Gothers, gjøre vitterligt:"
+
+[[prompts]]
+id = "statute"
+genre = "law"
+text = "§ 1. Enhver Huusfader er pligtig at"
+
+[[prompts]]
+id = "debate"
+genre = "parliamentary debate"
+text = "Ordføreren: Jeg skal tillade mig at bemærke, at det foreliggende Lovforslag"
+
+[[prompts]]
+id = "encyclopedia"
+genre = "encyclopedia"
+text = "Kjøbenhavn, Danmarks Hovedstad og Residensstad, ligger paa"
+
+[[prompts]]
+id = "novel"
+genre = "fiction"
+text = "Det var en mørk og stormfuld Aften i November, da"
+
+[[prompts]]
+id = "recipe"
+genre = "cookery"
+text = "Man tager et Pund Smør, rører det til Skum, og"
+
+[[prompts]]
+id = "census"
+genre = "statistics"
+text = "Folketallet i Kongeriget Danmark udgjorde ved Tællingen den 1ste Februar 1860"

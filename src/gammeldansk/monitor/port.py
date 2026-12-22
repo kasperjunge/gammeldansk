@@ -17,6 +17,10 @@ PERCENT = "progress/percent done"
 SPEED = "progress/tokens per second"
 PROVIDER = "provider/current"
 SAMPLES = "samples"
+# Checkpoint evaluations (gd eval), on CPU from eval/step-NNNNNN.json.
+EVAL_LOSS = "checkpoint eval/validation loss"
+EVAL_BPB = "checkpoint eval/bits per byte"
+EVAL_SAMPLES = "checkpoint eval/period prompts"
 PROVIDER_CODES = {"mac": 1, "kaggle": 2, "colab": 3}
 
 

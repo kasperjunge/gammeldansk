@@ -1,0 +1,130 @@
+# What each training shard is, for the model card (gd release).
+# Years: min and max of the `year` column in each shard's Parquet footer at
+# dataset revision 0ffde66 (v0.15), read 22 December 2026. Sources: the
+# corpus registry (corpus/sources/registry.json) and docs/corpus/.
+# Update this file when a run pins a new dataset revision.
+revision = "0ffde66b30c32aea0feb7954ad570849aa52387a"
+
+[shards."15/early"]
+years = [1850, 1877]
+what = "Danish newspapers, full OCR text from the Royal Danish Library (KB Labs export)"
+
+[shards."15/older"]
+years = [1765, 1849]
+what = "Danish newspapers before 1850, full OCR text from the Royal Danish Library (KB Labs export), issues not in ENO"
+
+[shards."6/eno"]
+years = [1666, 1849]
+what = "ENO, Early New Danish newspapers (Johan Heinsen), OCR text"
+
+[shards."6/press"]
+years = [1878, 1881]
+what = "Danish newspapers from the Royal Danish Library (LOAR), OCR text, filtered"
+
+[shards."8/press"]
+years = [1882, 1885]
+what = "Danish newspapers from the Royal Danish Library (LOAR), OCR text, filtered"
+
+[shards."10/briefs"]
+years = [1668, 1849]
+what = "Short newspaper items before 1850"
+
+[shards."10/sections"]
+years = [1717, 1849]
+what = "Newspaper sections before 1850"
+
+[shards."6/memo"]
+years = [1870, 1899]
+what = "MeMo corpus of Danish and Norwegian novels (MiMe-MeMo)"
+
+[shards."6/dod"]
+years = [1721, 1880]
+what = "Danish books digitised by the Royal Danish Library (LOAR)"
+
+[shards."9/books"]
+years = [1706, 1880]
+what = "Older Danish books"
+
+[shards."7/adl"]
+years = [1900, 1944]
+what = "Archive for Danish Literature (ADL), Royal Danish Library"
+
+[shards."7/gutenberg"]
+years = [1900, 1922]
+what = "Danish books from Project Gutenberg"
+
+[shards."12/books"]
+years = [1851, 1945]
+what = "Public domain Danish books"
+
+[shards."14/prose"]
+years = [1905, 1944]
+what = "Danish prose (CLARIN-DK)"
+
+[shards."7/jensen"]
+years = [1907, 1942]
+what = "Works of Johannes V. Jensen"
+
+[shards."13/encyclopedia"]
+years = [1915, 1930]
+what = "Salmonsens Konversationsleksikon, 2nd edition (Project Runeberg)"
+
+[shards."8/journals"]
+years = [1745, 1925]
+what = "Danish scientific journals (Biodiversity Heritage Library)"
+
+[shards."8/debates"]
+years = [1936, 1943]
+what = "Parliamentary debates, Rigsdagstidende"
+
+[shards."11/parliament"]
+years = [1929, 1934]
+what = "Parliamentary debates, Rigsdagstidende"
+
+[shards."12/parliament"]
+years = [1920, 1928]
+what = "Parliamentary debates, Rigsdagstidende"
+
+[shards."14/chamber"]
+years = [1931, 1943]
+what = "Parliamentary debates, Rigsdagstidende"
+
+[shards."7/debates"]
+years = [1905, 1935]
+what = "Parliamentary debates, Folketingstidende"
+
+[shards."14/biography"]
+years = [1887, 1905]
+what = "Dansk biografisk Lexikon (C. F. Bricka)"
+
+[shards."13/technical"]
+years = [1900, 1935]
+what = "Danish technical books"
+
+[shards."13/statistics"]
+years = [1910, 1946]
+what = "Statistics Denmark reports"
+
+[shards."7/statistics"]
+years = [1900, 1945]
+what = "Danish statistical publications"
+
+[shards."13/journals"]
+years = [1860, 1925]
+what = "Danish journals (Biodiversity Heritage Library)"
+
+[shards."7/letters"]
+years = [1914, 1916]
+what = "Letters (Royal Danish Library, LOAR)"
+
+[shards."6/baseline"]
+years = [1862, 1946]
+what = "Mixed Danish text"
+
+[shards."7/journals"]
+years = [1900, 1924]
+what = "Danish journals (Biodiversity Heritage Library)"
+
+[shards."11/science"]
+years = [1836, 1883]
+what = "Danish public domain books (PleIAs Danish-PD, Internet Archive)"

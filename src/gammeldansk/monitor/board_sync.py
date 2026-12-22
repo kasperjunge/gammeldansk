@@ -8,6 +8,10 @@ are written. A session that starts at or before the last written step
 orphaned points.
 
 State per run: <logdir>/.sync/<run>.json, with lines written per file.
+Checkpoint evaluations (eval/step-NNNNNN.json from `gd eval`) become two
+scalars and one text entry at their step. They are written in step order;
+a file seen before is not written again.
+
 Runs named in <logdir>/.hidden (one per line) are skipped.
 Delete a run's folder and its state file to rebuild it from scratch.
 """
@@ -20,8 +24,12 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from ..eval import checkpoint as checkpoint_eval
 from ..eval.samples import markdown
 from .port import (
+    EVAL_BPB,
+    EVAL_LOSS,
+    EVAL_SAMPLES,
     PERCENT,
     PROVIDER,
     PROVIDER_CODES,
@@ -34,6 +42,7 @@ from .port import (
 
 PREFIX = "gd-run-"
 FILE = re.compile(r"records/([^/]+)/(metrics|samples)-(\d+)\.jsonl$")
+EVAL_FILE = re.compile(r"eval/step-(\d+)\.json$")
 
 
 def _wall(row: dict) -> float | None:
@@ -114,7 +123,29 @@ class RunSync:
                     new_rows += 1
             seen[path] = {"blob": blob, "lines": len(lines)}
             self._save()
-        return new_rows
+        return new_rows + self._sync_evals()
+
+    def _sync_evals(self) -> int:
+        from huggingface_hub.errors import EntryNotFoundError
+
+        try:
+            tree = self.api.list_repo_tree(self.repo, path_in_repo="eval")
+            entries = [(e.path, e.blob_id) for e in tree if hasattr(e, "blob_id")]
+        except EntryNotFoundError:
+            return 0
+        seen = self.state.setdefault("evals", {})
+        found = sorted((int(m.group(1)), path) for path, blob in entries
+                       if (m := EVAL_FILE.match(path)) and seen.get(path) != blob)
+        blobs = dict(entries)
+        for step, path in found:
+            result = json.loads("\n".join(self._read(path)))
+            tb, v = self._tb(), result["validation"]
+            tb.wall = _wall(result)
+            tb.scalars(step, {EVAL_LOSS: v["loss"], EVAL_BPB: v.get("bpb")})
+            tb.text(step, EVAL_SAMPLES, checkpoint_eval.markdown(result))
+            seen[path] = blobs[path]
+            self._save()
+        return len(found)
 
     def _save(self) -> None:
         if self.board is not None:

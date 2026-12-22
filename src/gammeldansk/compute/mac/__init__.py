@@ -120,8 +120,11 @@ ORCHESTRATOR = "tech.gammeldansk.orchestrator"
 
 def install_orchestrator(run: str, config_path: str, repo: str | Path,
                          runs_dir: str | Path, interval: float = 120,
-                         uv: str | None = None) -> Path:
-    """Run `gd orchestrate` for one run under launchd, always restarted."""
+                         uv: str | None = None, eval_every: int = 0) -> Path:
+    """Run `gd orchestrate` for one run under launchd, always restarted.
+
+    eval_every > 0 also starts `gd eval` on new checkpoints (off by default).
+    """
     repo, runs_dir = Path(repo).resolve(), Path(runs_dir).resolve()
     logs = runs_dir / "orchestrator"
     logs.mkdir(parents=True, exist_ok=True)
@@ -133,7 +136,7 @@ def install_orchestrator(run: str, config_path: str, repo: str | Path,
             "--extra", "kaggle", "gd", "orchestrate",
             "--run", str(Path(config_path).resolve()), "--runs-dir", str(runs_dir),
             "--interval", str(int(interval)),
-        ],
+        ] + (["--eval-every", str(eval_every)] if eval_every > 0 else []),
         "WorkingDirectory": str(repo),
         "RunAtLoad": True,
         "KeepAlive": True,

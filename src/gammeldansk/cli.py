@@ -11,6 +11,8 @@
     gd orchestrate --run <x>               keep the run on the best provider
     gd status --run <x> [--json]           read-only run status for babysitters
     gd export --run <x> --out <dir>        export the best checkpoint to HF
+    gd release --run <x> [--push <repo>]   HF model folder with model card
+    gd eval --run <x>                      period prompts and val loss on CPU
     gd corpus <step> ...                   the corpus pipeline (gd corpus -h)
 """
 
@@ -340,7 +342,7 @@ def _orchestrate(args) -> int:
         from .compute.mac import install_orchestrator
 
         print(install_orchestrator(c.name, args.run, REPO, args.runs_dir,
-                                   args.interval))
+                                   args.interval, eval_every=args.eval_every))
         return 0
     notifiers = [LogNotifier()]
     if sys.platform == "darwin" and not args.quiet:
@@ -355,6 +357,12 @@ def _orchestrate(args) -> int:
         Path(args.runs_dir) / "orchestrator" / f"{c.name}.json",
         dry_run=args.dry_run, lost_cooldown=args.lost_cooldown,
         runs_dir=args.runs_dir)
+    if args.eval_every:
+        from .compute.eval_trigger import EvalTrigger
+
+        orch.eval_trigger = EvalTrigger(
+            args.eval_every, _eval_launcher(str(Path(args.run).resolve()),
+                                            args.runs_dir), orch.state)
     if args.reset:
         orch.reset(args.reset)
     orch.loop(args.interval, once=args.once)
@@ -379,6 +387,174 @@ def _export(args) -> int:
            {k: ckpt.meta[k] for k in ("run", "step", "targets", "val_loss", "code")})
     print(args.out)
     return 0
+
+
+def _read_store(c, runs_dir, tmp: str):
+    """The run's store for reading checkpoints, without creating anything."""
+    if c.store.kind == "hf":
+        from .runs.hf_hub import HfHubRunStore
+
+        return HfHubRunStore(c.store_repo, c.name, tmp, provider="eval", create=False)
+    from .runs.local import LocalRunStore
+
+    if not (Path(runs_dir) / c.name).is_dir():
+        raise SystemExit(f"No local run {c.name} in {runs_dir}")
+    return LocalRunStore(runs_dir, c.name)
+
+
+def _pick(store, which: str):
+    ref = store.best_checkpoint() if which == "best" else store.latest_checkpoint()
+    if ref is None:
+        raise SystemExit("No checkpoint")
+    return ref
+
+
+def _release(args) -> int:
+    import shutil
+    import tempfile
+
+    from .core import config
+    from .data import tokenizer
+    from .model import release
+
+    logging.disable(logging.WARNING)
+    if args.public and not args.push:
+        raise SystemExit("--public needs --push <repo>")
+    c = config.load(resolve_config(args.run))
+    tmp = tempfile.mkdtemp(prefix="gd-release-")
+    try:
+        store = _read_store(c, args.runs_dir, tmp)
+        ref = _pick(store, args.checkpoint)
+        weights, meta = store.fetch_weights(ref)
+        evaluation = store.read_eval(ref.step)
+        tok = tokenizer.from_hub(c.data.tokenizer_repo, c.data.tokenizer_revision,
+                                 c.data.tokenizer_sha256)
+        out = Path(args.out or Path(args.runs_dir) / "releases"
+                   / f"{c.name}-step-{ref.step:06d}")
+        check = release.build(c, weights, meta, out, tok, repo_id=args.push,
+                              evaluation=evaluation)
+        del weights
+        report = {"run": c.name, "step": ref.step, "out": str(out), "check": check}
+        if args.push:
+            from huggingface_hub import HfApi
+
+            report["url"] = release.push(out, args.push, public=args.public,
+                                         api=HfApi(),
+                                         message=f"Release {c.name} step {ref.step}")
+            report["visibility"] = "public" if args.public else "private"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(json.dumps(report, indent=1, ensure_ascii=False))
+    return 0
+
+
+def _eval(args) -> int:
+    import fcntl
+    import resource
+    import shutil
+    import tempfile
+
+    from .core import config
+    from .data import panel, tokenizer
+    from .data.hf_parquet import HfParquetSource
+    from .eval import checkpoint as ev
+    from .model.hf import CausalLM
+
+    logging.disable(logging.WARNING)
+    t0 = time.monotonic()
+    path = resolve_config(args.run)
+    c = config.load(path)
+    runs = Path(args.runs_dir)
+    runs.mkdir(parents=True, exist_ok=True)
+    lock = open(runs / "eval.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(json.dumps({"event": "eval_busy"}))
+        return 0
+    tmp = tempfile.mkdtemp(prefix="gd-eval-")
+    try:
+        store = _read_store(c, runs, tmp)
+        ref = _pick(store, args.checkpoint)
+        if not args.force and not args.out and ref.step in store.eval_steps():
+            print(json.dumps({"event": "eval_exists", "step": ref.step}))
+            return 0
+        weights, meta = store.fetch_weights(ref)
+        t_fetch = time.monotonic() - t0
+        tok = tokenizer.from_hub(c.data.tokenizer_repo, c.data.tokenizer_revision,
+                                 c.data.tokenizer_sha256)
+        source = HfParquetSource(c.data.repo, c.data.revision, c.data.catalog)
+        t1 = time.monotonic()
+        rows, labels = panel.build(source, tok, c.data, args.windows)
+        rows, labels = panel.split_context(rows, labels, c.data.context)
+        t_panel = time.monotonic() - t1
+        lm = CausalLM(c.model, weights, threads=args.threads,
+                      micro_rows=args.micro_rows)
+        del weights
+        result = ev.evaluate(lm, tok, rows=rows, labels=labels,
+                             genres=[g.name for g in c.data.genres],
+                             byte_widths=tok.byte_widths(),
+                             new_tokens=args.new_tokens)
+        result["validation"]["windows"] = args.windows
+        result["validation"]["panel_sha256"] = panel.digest(rows)
+        result["seconds"].update(fetch=round(t_fetch, 1), panel=round(t_panel, 1),
+                                 total=round(time.monotonic() - t0, 1))
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak /= 2**30 if sys.platform == "darwin" else 2**20  # bytes vs KiB
+        from .core.checkpoint import git_commit
+
+        result = {"run": c.name, "step": ref.step, "checkpoint": {
+                      "sha256": ref.sha256, "targets": meta.get("targets"),
+                      "val_loss": meta.get("val_loss"), "backend": meta.get("backend")},
+                  "time": datetime.now(UTC).isoformat(timespec="seconds"),
+                  "code": git_commit(REPO), "device": "cpu",
+                  "threads": args.threads, "peak_rss_gib": round(peak, 2), **result}
+        if args.out:
+            Path(args.out).write_text(json.dumps(result, indent=1, ensure_ascii=False))
+            where = args.out
+        else:
+            where = store.put_eval(ref.step, result)
+            if not hasattr(store, "repo"):  # local runs: board written here
+                from .eval.checkpoint import markdown
+                from .monitor.port import EVAL_BPB, EVAL_LOSS, EVAL_SAMPLES
+                from .monitor.tensorboard import TensorBoard
+
+                board = TensorBoard(store.root / "board")
+                v = result["validation"]
+                board.scalars(ref.step, {EVAL_LOSS: v["loss"],
+                                         EVAL_BPB: v.get("bpb")})
+                board.text(ref.step, EVAL_SAMPLES, markdown(result))
+                board.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        lock.close()
+    v = result["validation"]
+    print(json.dumps({"event": "eval_done", "step": ref.step, "where": where,
+                      "val_loss": round(v["loss"], 4), "val_bpb": v.get("bpb"),
+                      "seconds": result["seconds"],
+                      "peak_rss_gib": result["peak_rss_gib"]}))
+    return 0
+
+
+def _eval_launcher(config_path: str, runs_dir: str):
+    """Start `gd eval` as a detached low-priority process, logging to runs/."""
+    import subprocess
+
+    from .compute.mac import find_uv
+
+    logs = Path(runs_dir) / "orchestrator"
+    logs.mkdir(parents=True, exist_ok=True)
+
+    def launch():
+        with open(logs / "eval.log", "a") as out:
+            return subprocess.Popen(
+                ["nice", "-n", "10", find_uv(), "run", "--project", str(REPO),
+                 "--extra", "torch", "gd", "eval", "--run", config_path,
+                 "--runs-dir", str(runs_dir)],
+                stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                cwd=REPO)
+
+    return launch
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -457,6 +633,8 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("--install", action="store_true", help="Run it under launchd")
     o.add_argument("--lost-cooldown", type=float, default=3600,
                    help="Block a manual provider this long after its lease is lost")
+    o.add_argument("--eval-every", type=int, default=0,
+                   help="Run gd eval on the CPU every N checkpoint steps (0: off)")
 
     st = sub.add_parser("status")
     st.add_argument("--run", required=True, help="Config path or run name")
@@ -473,7 +651,33 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--slot", choices=["best", "latest"], default="best")
     e.add_argument("--runs-dir", default=str(REPO / "runs"))
 
+    r = sub.add_parser("release", help="HF model folder with a model card")
+    r.add_argument("--run", required=True, help="Config path or run name")
+    r.add_argument("--checkpoint", choices=["latest", "best"], default="latest")
+    r.add_argument("--out", help="Folder to write; default runs/releases/<run>-step-N")
+    r.add_argument("--push", metavar="REPO", help="Upload to this HF repo (private)")
+    r.add_argument("--public", action="store_true",
+                   help="Make the pushed repo public. Kasper's decision only")
+    r.add_argument("--runs-dir", default=str(REPO / "runs"))
+
+    ev = sub.add_parser("eval", help="Period prompts and validation loss, on CPU")
+    ev.add_argument("--run", required=True, help="Config path or run name")
+    ev.add_argument("--checkpoint", choices=["latest", "best"], default="latest")
+    ev.add_argument("--windows", type=int, default=512,
+                    help="First validation windows of 1,024 tokens (the worker's "
+                         "panel is 512)")
+    ev.add_argument("--new-tokens", type=int, default=80)
+    ev.add_argument("--threads", type=int, default=4, help="CPU threads for torch")
+    ev.add_argument("--micro-rows", type=int, default=4)
+    ev.add_argument("--force", action="store_true", help="Redo an evaluated step")
+    ev.add_argument("--out", help="Write the JSON here instead of the run's store")
+    ev.add_argument("--runs-dir", default=str(REPO / "runs"))
+
     args = parser.parse_args(argv)
+    if args.command == "release":
+        return _release(args)
+    if args.command == "eval":
+        return _eval(args)
     if args.command in ("worker", "experiment"):
         return _train(args, "segment" if args.command == "worker" else "experiment")
     if args.command == "board":
