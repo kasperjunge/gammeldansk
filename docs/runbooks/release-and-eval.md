@@ -119,6 +119,10 @@ the worker trained on the GPU. 4 CPU threads, FP32.
   checkpoint save while an eval (two copies, 1.7 GiB) ran, and resumed
   from that checkpoint two minutes later. It stopped the same way at its
   step 300 checkpoint before any eval ran, so the save is the main peak.
+  Fixed after step 400: the save held two extra FP32 copies of the state
+  (about 2.6 GiB at 108M); it now uses views of the MLX arrays and
+  verifies one tensor at a time, and the guard stops on warn only after
+  two minutes.
   During the step 400 eval, between checkpoints, training went on at
   about 3,800 tokens per second (about 4,000 without).
 - At step 300 the continuations already read as period print (notices

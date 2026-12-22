@@ -62,7 +62,8 @@ Delete `runs/<name>/` when a run is finished and exported.
 The Mac provider writes `~/Library/LaunchAgents/tech.gammeldansk.worker.<name>.plist`
 with `KeepAlive = {SuccessfulExit: false}` and a 600 s throttle. A crash
 restarts the worker. Every clean stop exits 0, including a health stop
-(memory pressure, swap growth, heat, under 10 GiB free disk), so launchd
+(memory pressure critical, or warn for two minutes; swap growth, heat,
+under 10 GiB free disk), so launchd
 never restarts into a resource failure.
 
 ## End-to-end check, 2026-12-21

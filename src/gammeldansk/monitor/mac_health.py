@@ -2,7 +2,8 @@
 
 Checks memory pressure on every call (one sysctl, no process spawn) and
 samples swap, thermal state, CPU, GPU and disk every 20 seconds. Stops on:
-- memory pressure above normal;
+- memory pressure critical, or warn for two minutes (a checkpoint save
+  can raise a short warn, which macOS lowers again within a minute or two);
 - less than `min_disk_gib` free;
 - thermal state serious or critical, or fair for five minutes;
 - swap growing by more than 256 MiB in ten minutes, for 20 seconds.
@@ -22,6 +23,9 @@ from functools import cache
 from pathlib import Path
 
 from .port import HealthStop
+
+# kern.memorystatus_vm_pressure_level
+NORMAL, WARN, CRITICAL = 1, 2, 4
 
 
 @cache
@@ -68,9 +72,10 @@ def _gpu_pct() -> int | None:
 
 class MacHealth:
     def __init__(self, log: str | Path, disk_root: str | Path, min_disk_gib: float = 10,
-                 every: float = 20.0):
+                 every: float = 20.0, warn_seconds: float = 120.0):
         self.log, self.disk_root = Path(log), Path(disk_root)
         self.min_disk_gib, self.every = min_disk_gib, every
+        self.warn_seconds = warn_seconds
         self.last: float | None = None
         self.failure: str | None = None
         self.since: dict[str, float] = {}
@@ -117,12 +122,17 @@ class MacHealth:
         now = time.monotonic()
         try:
             pressure = memory_pressure()
+            warn = self._sustained("pressure", pressure == WARN, now,
+                                   self.warn_seconds)
             due = force or self.last is None or now - self.last >= self.every
-            if pressure == 1 and not due:
+            if pressure == NORMAL and not due:
                 return
             row: dict = {"time": time.time(), "pressure": pressure}
-            if pressure != 1:
+            if pressure not in (NORMAL, WARN):
                 self.failure = f"Memory pressure level {pressure}"
+            elif warn:
+                self.failure = (f"Memory pressure level {pressure} for "
+                                f"{self.warn_seconds:.0f} s")
             else:
                 row.update(self._sample(now))
                 self.failure = self._review(row, now)

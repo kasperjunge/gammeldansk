@@ -8,7 +8,8 @@
   code version, and the SHA-256 of model.safetensors.
 
 Writes go to a temporary directory that is renamed into place, and a
-save can be verified by reading it back.
+save can be verified by reading it back one tensor at a time
+(`verify_saved`), so a save never holds a second copy of the state.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 import numpy as np
+from safetensors import safe_open
 from safetensors.numpy import load_file, save_file
 
 FORMAT = 1
@@ -183,6 +185,41 @@ def read_weights(f: BinaryIO,
     return out
 
 
+def verify_saved(ckpt: Checkpoint, directory: str | Path) -> None:
+    """Raise unless the saved directory holds `ckpt` exactly.
+
+    Like verify_equal(ckpt, load(directory)), but reads one tensor at a
+    time, so the peak is one tensor rather than a second copy of the state.
+    """
+    directory = Path(directory)
+    meta = read_meta(directory)
+    if meta.get("format") != FORMAT:
+        raise ValueError(f"Unsupported checkpoint format {meta.get('format')}")
+    if file_sha256(directory / WEIGHTS) != meta["weights_sha256"]:
+        raise ValueError(f"Damaged checkpoint {directory}")
+    names = [(k, x) for k, x in ckpt.weights.items()]
+    names += [(M + k, x) for k, x in ckpt.m.items()]
+    names += [(V + k, x) for k, x in ckpt.v.items()]
+    with safe_open(str(directory / WEIGHTS), framework="numpy") as f:
+        if set(f.keys()) != {k for k, _ in names}:
+            raise ValueError("Different tensor names")
+        for k, x in names:
+            got = f.get_tensor(k)
+            x = _fp32(x, k)
+            if got.shape != x.shape or not np.array_equal(got, x):
+                raise ValueError(f"Tensor {k} changed")
+            del got
+    _same_meta(ckpt.meta, meta)
+
+
+def _same_meta(a: dict[str, Any], b: dict[str, Any]) -> None:
+    strip = ("format", "weights_sha256")
+    ma = {k: v for k, v in a.items() if k not in strip}
+    mb = {k: v for k, v in b.items() if k not in strip}
+    if json.loads(json.dumps(ma)) != json.loads(json.dumps(mb)):
+        raise ValueError("Metadata changed")
+
+
 def verify_equal(a: Checkpoint, b: Checkpoint) -> None:
     """Raise unless both hold identical tensors and metadata."""
     ta, tb = a.tensors(), b.tensors()
@@ -191,8 +228,4 @@ def verify_equal(a: Checkpoint, b: Checkpoint) -> None:
     for k in ta:
         if ta[k].shape != tb[k].shape or not np.array_equal(ta[k], tb[k]):
             raise ValueError(f"Tensor {k} changed")
-    strip = ("format", "weights_sha256")
-    ma = {k: v for k, v in a.meta.items() if k not in strip}
-    mb = {k: v for k, v in b.meta.items() if k not in strip}
-    if json.loads(json.dumps(ma)) != json.loads(json.dumps(mb)):
-        raise ValueError("Metadata changed")
+    _same_meta(a.meta, b.meta)

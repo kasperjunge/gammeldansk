@@ -174,8 +174,25 @@ class MLXBackend:
         mx.eval(self.params, self.m, self.v)
 
     def get_state(self) -> TrainState:
+        """Read-only NumPy views of the FP32 state, not copies.
+
+        Each view holds its MLX array, and MLX arrays are never changed in
+        place, so a view keeps the values it was taken with after more
+        training steps. Copying would add 1.3 GB (108M parameters) to a
+        checkpoint save. Cached buffers are freed first.
+        """
+        mx.eval(self.params, self.m, self.v)
+        mx.clear_cache()
+
+        def view(x):
+            a = np.asarray(x)
+            if a.dtype != np.float32:
+                a = a.astype(np.float32)
+            a.flags.writeable = False
+            return a
+
         def conv(d):
-            return {k: np.array(x, dtype=np.float32) for k, x in d.items()}
+            return {k: view(x) for k, x in d.items()}
 
         return TrainState(conv(self.params), conv(self.m), conv(self.v), self.adam_step)
 

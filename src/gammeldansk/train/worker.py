@@ -188,7 +188,7 @@ class Worker:
     def _check_loss(self, backend: Backend) -> float:
         return float(backend.row_losses(self.d.val_rows[:CHECK_ROWS]).mean())
 
-    def _meta(self, backend, step, plan, head, best, last_val) -> dict:
+    def _meta(self, backend, step, plan, head, best, last_val, adam_step) -> dict:
         rng = {"head": head.state_dict()}
         if self.d.objectives is not None:
             rng["objectives"] = self.d.objectives.state_dict()
@@ -196,7 +196,7 @@ class Worker:
             "run": self.c.name,
             "step": step,
             "targets": step * self.c.tokens_per_step,
-            "adam_step": backend.get_state().adam_step,
+            "adam_step": adam_step,
             "data_cursor": plan.state_dict(),
             "coverage": plan.coverage(),
             "rng": rng,
@@ -213,12 +213,17 @@ class Worker:
         }
 
     def _save(self, backend, step, plan, head, best, last_val) -> int:
+        # Peak memory here is what trips the Mac's health guard: get the
+        # state once (views on MLX), verify one tensor at a time, and drop
+        # it before the upload.
         state = backend.get_state()
-        meta = self._meta(backend, step, plan, head, best, last_val)
+        meta = self._meta(backend, step, plan, head, best, last_val,
+                          state.adam_step)
         ckpt = ck.Checkpoint(state.weights, state.m, state.v, meta)
         staging = self.d.store.scratch_dir() / f"step-{step}"
         ck.save(ckpt, staging)
-        ck.verify_equal(ckpt, ck.load(staging))
+        ck.verify_saved(ckpt, staging)
+        del state, ckpt
         score = last_val if last_val is not None else math.inf
         ref = self.d.store.put_checkpoint(staging, step, score)
         self._log("checkpoint", step=step, sha256=ref.sha256[:16], score=score)

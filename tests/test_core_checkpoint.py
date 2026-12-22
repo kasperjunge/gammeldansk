@@ -44,3 +44,26 @@ def test_refuses_nonfinite_and_mismatch(tmp_path):
     with pytest.raises(ValueError):
         ck.save(b, tmp_path / "d")
     assert not (tmp_path / "c").exists() and not (tmp_path / "d").exists()
+
+
+def test_verify_saved_streams_and_catches_changes(tmp_path):
+    a = make()
+    ck.save(a, tmp_path / "c")
+    ck.verify_saved(a, tmp_path / "c")
+    b = make()
+    b.v["model.norm.weight"] = b.v["model.norm.weight"] + 1
+    with pytest.raises(ValueError, match="changed"):
+        ck.verify_saved(b, tmp_path / "c")
+    c = make(step=4)
+    with pytest.raises(ValueError, match="Metadata"):
+        ck.verify_saved(c, tmp_path / "c")
+    d = make()
+    d.weights["extra"] = d.m["extra"] = d.v["extra"] = np.ones(2, np.float32)
+    with pytest.raises(ValueError, match="names"):
+        ck.verify_saved(d, tmp_path / "c")
+    p = tmp_path / "c" / ck.WEIGHTS
+    data = bytearray(p.read_bytes())
+    data[-1] ^= 1
+    p.write_bytes(bytes(data))
+    with pytest.raises(ValueError, match="Damaged"):
+        ck.verify_saved(a, tmp_path / "c")

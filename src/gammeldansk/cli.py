@@ -482,7 +482,7 @@ def _eval(args) -> int:
         if sys.platform == "darwin" and not args.ignore_pressure:
             from .monitor.mac_health import memory_pressure
 
-            if memory_pressure() != 1:  # the worker's guard stops at 2
+            if memory_pressure() != 1:  # stay clear of the worker's guard
                 print(json.dumps({"event": "eval_deferred",
                                   "reason": "memory pressure above normal"}))
                 return 0

@@ -103,6 +103,30 @@ def from_ckpt(c: ck.Checkpoint) -> TrainState:
     return TrainState(c.weights, c.m, c.v, c.meta["adam_step"])
 
 
+def test_mlx_state_views_save_like_copies(tmp_path):
+    """get_state gives read-only views that keep their values and save the
+    same bytes as the FP32 copies it used to return."""
+    m = make("mlx", "bf16")
+    m.init(5)
+    m.train_step(batch(0), 1e-3)
+    s = m.get_state()
+    copies = TrainState(*({k: np.array(x) for k, x in getattr(s, p).items()}
+                          for p in ("weights", "m", "v")), s.adam_step)
+    for x in s.weights.values():
+        assert not x.flags.writeable and x.dtype == np.float32
+    m.train_step(batch(1), 1e-3)
+    m.train_step(batch(2), 1e-3)
+    same_state(s, copies)
+    ck.save(to_ckpt(s, 1), tmp_path / "views")
+    ck.save(to_ckpt(copies, 1), tmp_path / "copies")
+    ck.verify_saved(to_ckpt(copies, 1), tmp_path / "views")
+    assert ((tmp_path / "views" / ck.WEIGHTS).read_bytes()
+            == (tmp_path / "copies" / ck.WEIGHTS).read_bytes())
+    t = make("torch")
+    t.set_state(from_ckpt(ck.load(tmp_path / "views")))
+    same_state(t.get_state(), copies)
+
+
 @pytest.mark.parametrize("device", DEVICES)
 def test_checkpoint_round_trip_mlx_torch_mlx(tmp_path, device):
     m = make("mlx", "bf16")
