@@ -33,6 +33,16 @@ def cmd_mac(args) -> int:
 def cmd_kaggle(args) -> int:
     from ..core import config
 
+    if args.action == "token":
+        from ..compute.kaggle import KaggleProvider
+
+        if not args.token_file:
+            raise SystemExit("gd kaggle token needs --token-file")
+        k = KaggleProvider(REPO, Path(args.runs_dir))
+        print(json.dumps({"dataset": k.upload_token(Path(args.token_file).read_text())}))
+        return 0
+    if not args.run:
+        raise SystemExit(f"gd kaggle {args.action} needs --run")
     c = config.load(args.run)
     k = providers(c, args.run, args.runs_dir)["kaggle"]
     if args.action == "preflight":

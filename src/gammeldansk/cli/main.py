@@ -5,7 +5,7 @@
     gd board path|sync|serve|install       the TensorBoard, synced from HF
     gd config --run configs/<x>.toml       print the resolved config
     gd mac plist|start|stop|status         run the worker under launchd
-    gd kaggle preflight|start|status|quota run the worker on Kaggle
+    gd kaggle preflight|start|status|quota|token run the worker on Kaggle
     gd colab --run <x>                     publish code, point next.json, print link
     gd colab notebook|publish              regenerate the notebook, update the gist
     gd orchestrate --run <x>               keep the run on the best provider
@@ -82,8 +82,9 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--runs-dir", default=str(REPO / "runs"))
 
     k = sub.add_parser("kaggle")
-    k.add_argument("action", choices=["preflight", "start", "status", "quota"])
-    k.add_argument("--run", required=True)
+    k.add_argument("action", choices=["preflight", "start", "status", "quota", "token"])
+    k.add_argument("--run", help="Run config (not needed for token)")
+    k.add_argument("--token-file", help="token: file with the HF token to upload")
     k.add_argument("--runs-dir", default=str(REPO / "runs"))
 
     co = sub.add_parser("colab")

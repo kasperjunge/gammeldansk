@@ -2,10 +2,12 @@
 
 - start: publish the code to the run repo (compute.code), then push a new
   version of the private kernel <user>/gammeldansk-worker with a GPU and a
-  session timeout. The kernel reads the HF token from the Kaggle secret
-  (HF_WRITE_TOKEN by default; it must be attached to this kernel once),
+  session timeout. The kernel reads the HF token from the private dataset
+  <user>/gd-worker-config (`gd kaggle token`), attached as a dataset source,
   installs the wheel and runs `gd worker` with a deadline before the
-  session limit.
+  session limit. Kaggle secrets work in the editor but not in versions
+  pushed through the API (400 from the secrets service, 2026-12-22), so
+  the secret (HF_WRITE_TOKEN) is only a fallback.
 - status: the latest kernel version's state.
 - stop: Kaggle's API can't cancel a running session, so stop goes through
   the lease: a "stop" handover request, which the worker honours at its
@@ -40,6 +42,26 @@ MARK = "# gammeldansk managed worker: "
 WEEK = 7 * 24 * 3600
 FREE_WEEKLY = 30 * 3600
 MAX_SESSION = 12 * 3600
+TOKEN_DATASET = "gd-worker-config"
+TOKEN_FILE = "config"
+
+
+def token_code(secret: str) -> str:
+    """Kernel code that defines gd_token() -> (token or None, source or error).
+    The dataset file first, then the Kaggle secret."""
+    return f"""import glob
+def gd_token():
+    for path in glob.glob("/kaggle/input/**/{TOKEN_FILE}", recursive=True):
+        token = open(path).read().strip()
+        if token:
+            return token, "dataset"
+    try:
+        from kaggle_secrets import UserSecretsClient
+        return UserSecretsClient().get_secret({secret!r}), "secret"
+    except Exception as exc:
+        cause = exc.__cause__
+        return None, f"no dataset file; secret: {{type(cause or exc).__name__}} {{getattr(cause, 'code', '')}}"
+"""
 
 
 def kernel_code(run_repo: str, session_seconds: float, margin_seconds: float,
@@ -47,8 +69,11 @@ def kernel_code(run_repo: str, session_seconds: float, margin_seconds: float,
     return f"""{MARK}{run_repo}
 import os, shutil, time
 T0 = time.time()
-from kaggle_secrets import UserSecretsClient
-os.environ["HF_TOKEN"] = UserSecretsClient().get_secret({token_secret!r})
+{token_code(token_secret)}
+token, source = gd_token()
+if not token:
+    raise SystemExit("No HF token: " + source)
+os.environ["HF_TOKEN"] = token
 os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 import torch
 if not torch.cuda.is_available():  # e.g. an account without GPU access
@@ -62,7 +87,8 @@ if rc:
 """
 
 
-PREFLIGHT = """{mark}preflight
+def preflight_code(secret: str, repo: str) -> str:
+    return f"""{MARK}preflight
 import os, socket
 try:
     socket.gethostbyname("huggingface.co")
@@ -71,11 +97,9 @@ except Exception as exc:
     print("GD_NET", type(exc).__name__, flush=True)
 import torch
 print("GD_GPU", "ok" if torch.cuda.is_available() else "none", flush=True)
-from kaggle_secrets import UserSecretsClient
-try:
-    token = UserSecretsClient().get_secret({secret!r})
-except Exception:
-    token = None
+{token_code(secret)}
+token, source = gd_token()
+print("GD_DETAIL token_source", source, flush=True)
 print("GD_SECRET", "present" if token else "missing", flush=True)
 if token:
     from huggingface_hub import HfApi
@@ -119,6 +143,39 @@ class KaggleProvider:
             raise RuntimeError("No Kaggle username in the Kaggle config")
         return f"{user}/{SLUG}"
 
+    def token_dataset(self) -> str:
+        return self.ref().split("/")[0] + "/" + TOKEN_DATASET
+
+    def upload_token(self, token: str) -> str:
+        """Create or update the private dataset that holds the HF token, with
+        old versions deleted. The local copy lives in a 0700 temp folder and is
+        deleted at once."""
+        if not re.fullmatch(r"hf_[A-Za-z0-9]{20,}", token.strip()):
+            raise ValueError("That doesn't look like an HF token")
+        ref = self.token_dataset()
+        folder = Path(tempfile.mkdtemp(prefix="gd-token-"))
+        try:
+            (folder / TOKEN_FILE).write_text(token.strip())
+            (folder / TOKEN_FILE).chmod(0o600)
+            (folder / "dataset-metadata.json").write_text(json.dumps({
+                "id": ref, "title": "gd worker config", "licenses": [{"name": "other"}]}))
+            api = self._api()
+            try:
+                api.dataset_status(ref)
+                exists = True
+            except Exception:
+                exists = False
+            if exists:
+                result = api.dataset_create_version(
+                    str(folder), "update", quiet=True, delete_old_versions=True)
+            else:
+                result = api.dataset_create_new(str(folder), public=False, quiet=True)
+            if getattr(result, "error", None):
+                raise RuntimeError(f"Kaggle dataset upload failed: {result.error[:200]}")
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        return ref
+
     def _push(self, code: str, timeout: int, gpu: bool) -> int:
         kernelspec = {"name": "python3", "display_name": "Python 3",
                       "language": "python"}
@@ -129,7 +186,8 @@ class KaggleProvider:
         meta = {"id": self.ref(), "title": "Gammeldansk worker",
                 "code_file": "worker.ipynb", "language": "python",
                 "kernel_type": "notebook", "is_private": True, "enable_gpu": gpu,
-                "enable_internet": True, "enable_tpu": False}
+                "enable_internet": True, "enable_tpu": False,
+                "dataset_sources": [self.token_dataset()]}
         folder = Path(tempfile.mkdtemp(prefix="gd-kaggle-"))
         try:
             (folder / "kernel-metadata.json").write_text(json.dumps(meta))
@@ -232,10 +290,10 @@ class KaggleProvider:
         v = version or self._state().get("version")
         return self._api().kernels_logs(f"{self.ref()}/{v}" if v else self.ref())
 
-    def preflight(self, run_repo: str, wait: float = 900) -> dict[str, str]:
+    def preflight(self, run_repo: str, wait: float = 3600) -> dict[str, str]:
         """Check GPU, internet, the secret and HF access. Uses about a minute
         of GPU quota. All four must be "ok"/"present" before a real start."""
-        code = PREFLIGHT.format(mark=MARK, secret=self.token_secret, repo=run_repo)
+        code = preflight_code(self.token_secret, run_repo)
         version = self._push(code, 300, True)
         give_up = time.time() + wait
         state = "running"
@@ -250,6 +308,9 @@ class KaggleProvider:
             m = re.search(r"GD_(SECRET|HF|NET|GPU) (\w+)", line)
             if m:
                 out[m.group(1).lower()] = m.group(2)
+            d = re.search(r'GD_DETAIL (\w+) (.*?)(?:\\n|"|$)', line)
+            if d:
+                out[d.group(1)] = d.group(2)
         path = self.runs_dir / "providers" / "kaggle-preflight.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({**out, "checked": time.time()}))
