@@ -25,7 +25,7 @@ context = 512
 lanes = 8  # genre lanes on: won at 9M on both seeds
 docs_per_block = 512
 shuffle_block = 2048
-passes = 4
+passes = 5  # hard cap; weights below plan at most about 4 passes per genre
 val_windows = 512
 
 # AdamW as proven at 9M. Peak LR 1e-3 at 131K tokens per update: between
@@ -69,22 +69,35 @@ log_every = 1
 [store]
 kind = "hf"
 
+# 3% input noise on repeated text only (a genre's second pass and later):
+# the one objective with evidence, on repeated data (homerepo, 4 passes).
+[[objectives]]
+kind = "input_noise"
+rate = 0.03
+from_pass = 2
+
 [providers]
 order = ["mac", "kaggle", "colab"]
 
+# Genre weights (slots per cycle of 81) sized for 2.01B tokens so every genre
+# lasts to the end, cooldown included, at no more than about 4 passes:
+# newspapers 64% (1.29B of 5.49B, 0.2 pass), books 25% (496M of 127M, 3.9),
+# nonfiction 6% (124M of 35M, 3.5), debates 2.5% (50M of 17M, 2.9),
+# misc 2.5% (50M of 12M, 4.1). The old 9/5/3/2/1 would exhaust nonfiction,
+# debates and misc at 34 to 48% of the run under a 4-pass cap.
 [[data.genres]]
 name = "newspapers"
-weight = 9
+weight = 52
 shards = ["6/eno", "8/press", "6/press", "15/early", "15/older", "10/briefs", "10/sections"]
 
 [[data.genres]]
 name = "books"
-weight = 5
+weight = 20
 shards = ["6/memo", "6/dod", "9/books", "7/adl", "7/gutenberg", "12/books", "14/prose", "7/jensen"]
 
 [[data.genres]]
 name = "nonfiction"
-weight = 3
+weight = 5
 shards = ["13/encyclopedia", "8/journals"]
 
 [[data.genres]]
@@ -94,5 +107,5 @@ shards = ["8/debates", "11/parliament", "12/parliament", "14/chamber", "7/debate
 
 [[data.genres]]
 name = "misc"
-weight = 1
+weight = 2
 shards = ["14/biography", "13/technical", "13/statistics", "7/statistics", "13/journals", "7/letters", "6/baseline", "7/journals", "11/science"]
