@@ -10,17 +10,29 @@ import sys
 from typing import Protocol
 
 # The only tags the board gets. Everything else stays in JSONL logs.
-VALIDATION = "validation loss/"
-TRAIN_LOSS = "training/loss"
-TRAIN_LR = "training/learning rate"
-PERCENT = "progress/percent done"
-SPEED = "progress/tokens per second"
-PROVIDER = "provider/current"
+# TensorBoard sorts groups (the part before "/") and the charts inside a
+# group by name, so the leading numbers set the order on the board:
+# headline metric first, training loss right under validation loss.
+VAL_BPB = "1 loss/1 validation bits per byte"
+VAL_OVERALL = "1 loss/2 validation overall"
+TRAIN_LOSS = "1 loss/3 training"
+VALIDATION = "1 loss/4 validation "  # + genre
+TRAIN_LR = "2 training/learning rate"
+PERCENT = "3 progress/percent done"
+SPEED = "3 progress/tokens per second"
+PROVIDER = "4 provider/current"
 SAMPLES = "samples"
 # Checkpoint evaluations (gd eval), on CPU from eval/step-NNNNNN.json.
-EVAL_LOSS = "checkpoint eval/validation loss"
-EVAL_BPB = "checkpoint eval/bits per byte"
-EVAL_SAMPLES = "checkpoint eval/period prompts"
+EVAL_LOSS = "5 checkpoint eval/validation loss"
+EVAL_BPB = "5 checkpoint eval/bits per byte"
+EVAL_SAMPLES = "5 checkpoint eval/period prompts"
+
+
+def validation_values(m: dict) -> dict[str, float]:
+    """Board scalars for one validation result (val_loss, val_genres, val_bpb)."""
+    values = {VAL_OVERALL: m["val_loss"], VAL_BPB: m.get("val_bpb")}
+    values.update({VALIDATION + g: v for g, v in m.get("val_genres", {}).items()})
+    return values
 PROVIDER_CODES = {"mac": 1, "kaggle": 2, "colab": 3}
 
 

@@ -56,15 +56,30 @@ def test_tensorboard_events(tmp_path):
         EventAccumulator,
     )
 
+    from gammeldansk.monitor.port import TRAIN_LOSS, VAL_BPB, validation_values
     from gammeldansk.monitor.tensorboard import TensorBoard
 
     b = TensorBoard(tmp_path)
     b.layout(1)
-    b.scalars(1, {"training/loss": 5.0, "validation loss/overall": 6.0})
-    b.scalars(2, {"training/loss": 4.0})
+    b.scalars(1, {TRAIN_LOSS: 5.0, **validation_values(
+        {"val_loss": 6.0, "val_bpb": 2.0, "val_genres": {"books": 5.5}})})
+    b.scalars(2, {TRAIN_LOSS: 4.0, **validation_values({"val_loss": 5.0})})
     b.text(2, "samples", "**1. Han** gik")
     b.close()
     acc = EventAccumulator(str(tmp_path))
     acc.Reload()
-    assert [e.value for e in acc.Scalars("training/loss")] == [5.0, 4.0]
+    assert [e.value for e in acc.Scalars(TRAIN_LOSS)] == [5.0, 4.0]
+    assert [e.value for e in acc.Scalars(VAL_BPB)] == [2.0]  # missing bpb skipped
     assert "samples" in acc.Tags()["tensors"]
+
+
+def test_board_order():
+    """TensorBoard sorts by tag name: headline first, training loss under
+    validation loss overall, then genres, learning rate, progress, provider."""
+    from gammeldansk.monitor import port
+
+    order = [port.VAL_BPB, port.VAL_OVERALL, port.TRAIN_LOSS,
+             port.VALIDATION + "books", port.VALIDATION + "newspapers",
+             port.TRAIN_LR, port.PERCENT, port.SPEED, port.PROVIDER,
+             port.EVAL_BPB, port.EVAL_LOSS]
+    assert sorted(order) == order

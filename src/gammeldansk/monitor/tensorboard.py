@@ -1,20 +1,39 @@
 """TensorBoard board: writes event files directly, only the agreed charts.
 
-Charts:
-- validation loss/<overall|genre>: one multi-line chart (custom_scalars);
-- training/loss, training/learning rate;
-- progress/percent done, progress/tokens per second;
-- provider/current: a numeric code, with the name as text on each change;
+Charts, in board order (tags in monitor.port):
+- 1 loss: validation bits per byte, validation loss overall, training
+  loss, then validation loss per genre;
+- 2 training: learning rate;
+- 3 progress: percent done, tokens per second;
+- 4 provider: a numeric code, with the name as text on each change;
+- 5 checkpoint eval: CPU results from `gd eval`;
 - samples: one text entry per check, all six prompts.
+
+The Custom Scalars tab shows the same order, with validation and
+training loss in one chart and all genres in another.
 """
 
 from __future__ import annotations
 
 import math
+import re
 import time
 from pathlib import Path
 
-from .port import PROVIDER_CODES, SAMPLES  # noqa: F401  (re-exported tags)
+from .port import (  # noqa: F401  (PROVIDER_CODES, SAMPLES: re-exported tags)
+    EVAL_BPB,
+    EVAL_LOSS,
+    PERCENT,
+    PROVIDER,
+    PROVIDER_CODES,
+    SAMPLES,
+    SPEED,
+    TRAIN_LOSS,
+    TRAIN_LR,
+    VAL_BPB,
+    VAL_OVERALL,
+    VALIDATION,
+)
 
 
 class TensorBoard:
@@ -42,10 +61,26 @@ class TensorBoard:
 
     def layout(self, step: int) -> None:
         L = self.layout_pb2
-        layout = L.Layout(category=[L.Category(title="Validation loss", chart=[
-            L.Chart(title="Validation loss: overall and genres",
-                    multiline=L.MultilineChartContent(tag=[r"validation loss/.*"])),
-        ])])
+
+        def chart(title, *tags):
+            return L.Chart(title=title, multiline=L.MultilineChartContent(
+                tag=[f"^{re.escape(t)}$" if not t.endswith(".*") else t
+                     for t in tags]))
+
+        layout = L.Layout(category=[
+            L.Category(title="1 loss", chart=[
+                chart("Validation bits per byte", VAL_BPB),
+                chart("Validation and training loss", VAL_OVERALL, TRAIN_LOSS),
+                chart("Validation loss: overall and genres", VAL_OVERALL,
+                      re.escape(VALIDATION) + ".*"),
+            ]),
+            L.Category(title="2 training", chart=[chart("Learning rate", TRAIN_LR)]),
+            L.Category(title="3 progress", chart=[
+                chart("Percent done", PERCENT), chart("Tokens per second", SPEED)]),
+            L.Category(title="4 provider", chart=[chart("Provider", PROVIDER)]),
+            L.Category(title="5 checkpoint eval", chart=[
+                chart("Validation loss", EVAL_LOSS), chart("Bits per byte", EVAL_BPB)]),
+        ])
         value = self.Summary.Value(
             tag=self.layout_meta.CONFIG_SUMMARY_TAG,
             metadata=self.layout_meta.create_summary_metadata(),

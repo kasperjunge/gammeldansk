@@ -37,7 +37,7 @@ from .port import (
     SPEED,
     TRAIN_LOSS,
     TRAIN_LR,
-    VALIDATION,
+    validation_values,
 )
 
 PREFIX = "gd-run-"
@@ -180,10 +180,7 @@ class RunSync:
                 tb.text(step, "provider", f"{provider} ({row.get('backend', '?')})")
                 st["provider"] = provider
         elif "val_loss" in row:
-            values = {VALIDATION + "overall": row["val_loss"]}
-            values.update({VALIDATION + g: v
-                           for g, v in row.get("val_genres", {}).items()})
-            tb.scalars(step, values)
+            tb.scalars(step, validation_values(row))
         else:
             return  # coverage rows stay in the records
         st["last_step"] = max(st["last_step"], step)

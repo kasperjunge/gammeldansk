@@ -107,9 +107,10 @@ gd orchestrate
 - The Mac syncs them into one TensorBoard run per training run, so
   the line continues across providers (`gd board serve`, a launchd job
   behind Tailscale).
-- **The board shows:**
-  - validation loss, overall and by genre, as one chart;
-  - training loss;
+- **The board shows, in this order:**
+  - validation bits per byte (the headline metric);
+  - validation loss overall, with training loss right under it;
+  - validation loss by genre;
   - learning rate;
   - progress;
   - speed;

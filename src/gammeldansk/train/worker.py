@@ -48,11 +48,11 @@ from ..monitor.port import (
     SPEED,
     TRAIN_LOSS,
     TRAIN_LR,
-    VALIDATION,
     Board,
     Health,
     HealthStop,
     Notifier,
+    validation_values,
 )
 from ..runs.port import RunStore
 
@@ -463,9 +463,7 @@ class Worker:
     def _evaluate(self, backend, step, best):
         m = panels.validate(backend, self.d.val_rows, self.d.val_labels, self.genres,
                             self.d.byte_widths)
-        values = {VALIDATION + "overall": m["val_loss"]}
-        values.update({VALIDATION + g: v for g, v in m["val_genres"].items()})
-        self.d.board.scalars(step, values)
+        self.d.board.scalars(step, validation_values(m))
         self.d.store.append_metrics([{"step": step, "time": utc(), **m}])
         self._log("eval", step=step, val_loss=m["val_loss"], bpb=m.get("val_bpb"))
         best = m["val_loss"] if best is None else min(best, m["val_loss"])

@@ -98,9 +98,14 @@ Local disk: a worker holds at most one checkpoint. A resume downloads to
   lines are written (state in `runs/board/.sync/<run>.json`). A session
   that resumes from an earlier step marks a restart, so the orphaned
   points drop out. To rebuild a run, delete its folder and state file.
-- Charts: validation loss overall and by genre in one chart, training
-  loss, learning rate, percent done, tokens per second, provider (1 mac,
-  2 kaggle, 3 colab, plus the name as text on each change), samples.
+- Charts, in board order: `1 loss` (validation bits per byte,
+  validation loss overall, training loss, validation loss per genre),
+  `2 training` (learning rate), `3 progress` (percent done, tokens per
+  second), `4 provider` (1 mac, 2 kaggle, 3 colab, plus the name as text
+  on each change), `5 checkpoint eval`, samples. TensorBoard sorts by
+  tag name, so the leading numbers in `monitor/port.py` set the order.
+  Renaming a tag needs a rebuild of each run (below), or the old names
+  stay as extra groups.
 - `uv run gd board serve` runs TensorBoard on 127.0.0.1:6006 and syncs
   every 300 s. It answers only requests whose `Tailscale-User-Login`
   header equals `GD_LOGIN` (403 otherwise), as the old homerepo server
