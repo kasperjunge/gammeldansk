@@ -55,7 +55,7 @@ def load_weights(model, weights: dict[str, np.ndarray]) -> None:
         raise ValueError(f"Weight names differ from the model: {sorted(missing)[:5]}")
     with torch.no_grad():
         for name, p in params.items():
-            src = torch.from_numpy(np.ascontiguousarray(weights[name], np.float32))
+            src = torch.from_numpy(np.array(weights[name], np.float32))
             if tuple(src.shape) != tuple(p.shape):
                 raise ValueError(f"Shape of {name} differs")
             p.copy_(src.to(p.device))
