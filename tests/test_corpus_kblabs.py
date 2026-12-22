@@ -122,7 +122,7 @@ def test_registry_covers_every_raw_original_and_direct_fetch_checks_sha(tmp_path
     from gammeldansk.corpus.sources import registry
 
     reg = registry.load()
-    assert len(reg) == 88 and reg["raw/kb-v1/adl.zip"]["kind"] == "direct"
+    assert len(reg) == 91 and reg["raw/kb-v1/adl.zip"]["kind"] == "direct"
     assert reg["raw/kb-v1/eno.csv.zst"]["kind"] == "recompressed"
     with pytest.raises(ValueError, match="assembled"):
         registry.fetch("raw/debates07/19051F-joined.zip.zst", tmp_path / "x")

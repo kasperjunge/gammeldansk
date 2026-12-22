@@ -463,6 +463,24 @@
    "size": 1323978,
    "url": "https://www.retsinformation.dk/eli/sitemap.xml"
   },
+  "raw/ncc16/nbcatalog.jsonl": {
+   "kind": "assembled",
+   "sha256": "1a1a2c64a470a936d53ca23b933104fe95cb4a8f7d1ed78c6dd3f2bc160c6dde",
+   "size": 1139067,
+   "url": "https://api.nb.no/catalog/v1/items"
+  },
+  "raw/ncc16/ncc_books.md": {
+   "kind": "direct",
+   "sha256": "1dd2b0dd06d9141fb8342a47e58ae9dd06ee9eee6ddf66fcf5b3e5d644fe2455",
+   "size": 7277,
+   "url": "https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/resolve/cf88e1afe7a886bae6e1c8caeb1549091227373b/data/ncc_books/ncc_books.md"
+  },
+  "raw/ncc16/ncc_books.parquet": {
+   "kind": "direct",
+   "sha256": "4b3f2cc7fbfc6fdf31ee760d65a38f489846b89c22ea87ba4b444c9ebfe56bd1",
+   "size": 978761307,
+   "url": "https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/resolve/cf88e1afe7a886bae6e1c8caeb1549091227373b/data/ncc_books/data.parquet"
+  },
   "raw/older09/kb-pre1850.zip": {
    "kind": "assembled",
    "sha256": "36c06113aadd392a711a3ad7a2c672d518ba066f98bc7fa3dcdc1a11e8fe728a",

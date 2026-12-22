@@ -8,6 +8,7 @@
     gd corpus rebuild --dir D --years A-B --out O   KB Labs months to Parquet
     gd corpus stage --source S --out O ...          KB Labs months to passages
     gd corpus eno --out F                           ENO issue dates, for --older
+    gd corpus ncc meta|stage ...                    Danish NCC books
     gd corpus dedup --stage DIR ... --out DIR       near-copy rule, release folder
     gd corpus publish DIR --path-in-repo P          a new dataset revision
     gd corpus reproduce                             check the port on a sample
@@ -157,6 +158,26 @@ def _cmd_stage(args) -> int:
     return 0
 
 
+def _cmd_ncc(args) -> int:
+    from . import release
+    from .sources import nbcatalog
+
+    if args.action == "meta":
+        import pyarrow.parquet as pq
+
+        ids = pq.read_table(args.books, columns=["id"]).column("id").to_pylist()
+        print(f"Fetched {nbcatalog.lookup(ids, Path(args.out))} records")
+        return 0
+    books, catalog = f"{args.prefix}/ncc_books.parquet", f"{args.prefix}/nbcatalog.jsonl"
+    years = _years(args.years)
+    with _work(args) as work:
+        with _store().materialized([books, catalog], Path(work)):
+            m = release.stage_ncc(Path(work) / books, Path(work) / catalog,
+                                  Path(args.out), args.source, (years[0], years[-1]))
+    print(json.dumps({**m["stats"]["selected"], "books": m["stats"]["counts"]["books"]}))
+    return 0
+
+
 def _cmd_eno(args) -> int:
     from .dedup import overlap
 
@@ -253,6 +274,15 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--out", required=True)
     st.add_argument("--work")
 
+    nc = sub.add_parser("ncc", help="Danish NCC books: catalog records, passages")
+    nc.add_argument("action", choices=["meta", "stage"])
+    nc.add_argument("--books", help="meta: the Dynaword ncc_books Parquet")
+    nc.add_argument("--prefix", default="raw/ncc16", help="stage: catalog prefix")
+    nc.add_argument("--years", default="1700-1920", help="stage: first-last")
+    nc.add_argument("--source", default="ncc", help="stage: ID prefix")
+    nc.add_argument("--out", required=True)
+    nc.add_argument("--work")
+
     en = sub.add_parser("eno", help="ENO issue dates (metadata only) as JSON")
     en.add_argument("--out", required=True)
     en.add_argument("--work")
@@ -280,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     handler = {"store": _cmd_store, "raw": _cmd_raw, "fetch": _cmd_fetch,
                "kblabs": _cmd_kblabs, "rebuild": _cmd_rebuild,
-               "stage": _cmd_stage, "eno": _cmd_eno, "dedup": _cmd_dedup,
+               "stage": _cmd_stage, "ncc": _cmd_ncc, "eno": _cmd_eno, "dedup": _cmd_dedup,
                "publish": _cmd_publish, "reproduce": _cmd_reproduce}[args.step]
     return handler(args)
 

@@ -77,6 +77,69 @@ def stage_kblabs(months, out: Path, source: str,
     return _write_stage(selected(), out, "stage-kblabs", params, inputs, stats)
 
 
+NCC_RIGHTS = ("Nasjonalbiblioteket, via NCC and Danish Dynaword | CC0 1.0 | "
+              "https://huggingface.co/datasets/NbAiLab/NCC")
+NCC_URL = ("https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/"
+           "resolve/cf88e1afe7a886bae6e1c8caeb1549091227373b/data/ncc_books/data.parquet")
+
+
+def stage_ncc(books: Path, catalog: Path, out: Path, source: str = "ncc",
+              years: tuple[int, int] = (1700, 1920)) -> dict:
+    """Passages from the Danish NCC books (`nbcatalog.danish`) in `years`.
+
+    A book is cut into passages of 90 to 150 words like a KB segment.
+    IDs are `<source>:<Dynaword ID>:<first word>`; the work is the NB
+    item, so the parts of a long book share one work and one split.
+    """
+    from .sources import nbcatalog
+
+    meta = nbcatalog.load(catalog)
+    stats: Counter = Counter()
+    inputs = {books.name: mf.describe(books), catalog.name: mf.describe(catalog)}
+    sha = inputs[books.name]["sha256"]
+
+    def selected():
+        f = pq.ParquetFile(books)
+        for batch in f.iter_batches(64, columns=["id", "text", "created"]):
+            for doc_id, text, created in zip(*(c.to_pylist() for c in batch.columns),
+                                             strict=True):
+                words = text.split()
+                stats["raw_books"] += 1
+                stats["raw_words"] += len(words)
+                year = int(created[:4])
+                record = meta.get(nbcatalog.book(doc_id))
+                if not years[0] <= year <= years[1]:
+                    stats["out_of_years_words"] += len(words)
+                    continue
+                if not nbcatalog.danish(record):
+                    stats["not_danish_words"] += len(words)
+                    continue
+                stats["books"] += 1
+                work = nbcatalog.book(doc_id)
+                for start, section in passages.passages(words):
+                    if len(section) < passages.MIN_WORDS:
+                        stats["short_words"] += len(section)
+                        continue
+                    body = " ".join(section)
+                    if not has_grams(body):
+                        stats["no_grams_words"] += len(section)
+                        continue
+                    stats["candidate_words"] += len(section)
+                    r = {"id": f"{source}:{doc_id}:{start + 1}",
+                         "work_id": f"{source}:{work}",
+                         "title": record["title"] or work,
+                         "author": "; ".join(record["creators"]),
+                         "year": year, "text": body,
+                         "locator": (f"{doc_id} words {start + 1}-"
+                                     f"{start + len(section)}, "
+                                     f"{nbcatalog.item_url(doc_id)}")}
+                    yield rows.enrich(r, source, "books", NCC_RIGHTS,
+                                      f"ncc/{source}", NCC_URL, sha)
+
+    params = {"source": source, "years": list(years), "rule": "nbcatalog.danish"}
+    return _write_stage(selected(), out, "stage-ncc", params, inputs, stats)
+
+
 def store_months(store, prefix: str, years: list[int], work: Path):
     """Month files under `prefix` for `years`, fetched one year at a time
     into `work` and deleted after use."""
