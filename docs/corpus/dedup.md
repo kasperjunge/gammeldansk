@@ -42,4 +42,4 @@ texts dominate and leak between splits.
 - The reference order is the release order. A later superset of an
   earlier passage is the one removed. So a full-text layer must not be
   deduped against the truncated layer it replaces (see
-  [next-revision.md](next-revision.md)).
+  [v015.md](v015.md)).
