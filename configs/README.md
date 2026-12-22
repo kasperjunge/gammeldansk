@@ -11,11 +11,18 @@ file does not break them. Commands that take a path need the new path.
   HF store). Used by tests and the runbooks.
 - `lr/`: LR screens at 100M and 135M, not run yet. See
   [main-100m-lessons.md](../docs/findings/main-100m-lessons.md).
-- `objectives/`: objective arms; `base` and `noise3` have run, the rest
-  are pending. See [objectives.md](../docs/findings/objectives.md).
+- `objectives/`: objective arms, not compared yet. See
+  [objectives.md](../docs/findings/objectives.md).
 - `archive/`: finished or dropped experiments, kept so findings
   reproduce. `step7/` is described in
   [recipe-and-sizing.md](../docs/findings/recipe-and-sizing.md).
+
+## Dataset
+
+- `catalog` and `revision` pin the dataset. Old configs keep `v014` so
+  they reproduce.
+- `main-100m.toml` uses `v015`. The newest revision is `v016` (v0.15 plus
+  Danish NCC books); see [v016.md](../docs/corpus/v016.md) for the pins.
 
 Never edit an archived config: its name is the run's identity on
 Hugging Face.

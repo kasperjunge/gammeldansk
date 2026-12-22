@@ -84,6 +84,18 @@ comparison yet. The prior evidence is still the homerepo result: 3% input
 noise on a panel read four times improved validation by 0.018 and 0.045
 nats at almost no time cost, and was untested as a win on fresh text.
 
+## Runs so far
+
+From `runs/ledger.jsonl`, 21 December 2026, MLX on the Mac, code
+`ad38061`:
+
+- `obj-base`: finished 5,888 steps, validation loss 5.485,
+  34k tokens/s.
+- `obj-noise3`: stopped by a stop file after 436 steps, no validation
+  loss.
+
+So there is no comparison yet; the experiments below are still open.
+
 ## Deferred experiments
 
 Ready to run with `gd experiment --run configs/objectives/<arm>.toml`:
