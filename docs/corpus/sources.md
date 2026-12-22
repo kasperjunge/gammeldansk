@@ -26,6 +26,46 @@ under `raw/` with its publisher URL and kind:
   requests (Rigsdag and Landsting sessions, Salmonsen, BHL journals,
   statistics reports, the pre-1850 archive). Only the bucket has them.
 
+## What each original is
+
+Groups under `raw/`, from the bucket catalog and the homerepo source
+notes (`docs/sources/` and the release reports there). Terms are as
+recorded when fetched. Each work still needs its own rights check
+before public release.
+
+| Group and file | What | Years | Publisher | Terms |
+|---|---|---|---|---|
+| `kb-v1/newspapers-1850..1883`, `press08/newspapers-1884, 1885` | KB newspaper OCR, one CSV per year. Up to 1877 many segments keep only their first block | 1850-1885 | KB, [LOAR](https://loar.kb.dk/handle/1902/283) | PDM 1.0 to 1877, CC0 after |
+| `older09/kb-pre1850.zip` | KB newspaper OCR before 1850 (file 77), also cut to first blocks | 1666-1849 | KB, [LOAR](https://loar.kb.dk/handle/1902/157) | PDM 1.0 |
+| `kb-v1/eno.csv.zst` | Enevældens Nyheder Online: Danish and Norwegian newspapers, re-OCR'd in Transkribus | 1660s-1849 | Heinsen and Bøgeskov, Aalborg University | CC BY-SA 4.0 |
+| `kb-v1/adl.zip` | Arkiv for Dansk Litteratur, TEI, 35 authors | 1851-1945 | KB and DSL | PDM 1.0 |
+| `kb-v1/letters.zip` | Danmarks Breve: 13,516 letters from printed editions | 1500s-1900s | KB | PDM 1.0 |
+| `kb-v1/tfs.zip` | Trykkefrihedens Skrifter: pamphlets, page text with hyphens joined | 1770-1773 | KB, [LOAR](https://loar.kb.dk/handle/1902/7792) | PDM 1.0 |
+| `kb-v1/dod.zip` | Danske bøger On Demand (`DOD_OCR_korpus_20220107.zip`): 19,030 OCR books with MARC records | 1514-1880 | KB, [LOAR](https://loar.kb.dk/handle/1902/7801) | CC0 |
+| `kb-v1/memo.zip` | MeMo 1.1: 858 novels, original spelling | 1870-1899 | University of Copenhagen | CC BY 4.0 |
+| `kb-v1/historical-danish-handwriting.parquet` | Proofread transcriptions of town and parish council minutes, 11,292 pages | 1841-1939 | Aarhus City Archives and others, via Dynaword | CC BY 4.0 |
+| `kb-v1/parliament-1945-46.parquet` | Folketingets dokumenter for session 1945-46. Personal names are pseudonymised | 1945-46 | Rigsarkivet delivery 14004, via Dynaword | CC BY 4.0 |
+| `kb-v1/debates-*`, `debates07/`, `debates08/` | Rigsdagstidende, Folketinget's proceedings, page text from the e-book reader | 1905-06 to 1945-46, some sessions | Folketingstidende | Free copying of public documents |
+| `parliament11/`, `parliament12/` | Rigsdag sessions, re-extracted with position layers | 1930s-1940s | Folketingstidende | As above |
+| `chamber14/sessions.zip.zst` | Landstinget's proceedings, seven sessions | 1930-1946 | Folketingstidende | As above |
+| `chamber-audit14/scans.zip` | 27 page scans for the OCR audit of `chamber14`. Images only, left out of the raw corpus | 1930-1946 | Folketingstidende | As above |
+| `books/pelle-1..4.txt` | Nexø, *Pelle Erobreren*, four volumes | 1906-1910 | Project Gutenberg | Gutenberg license |
+| `books/jensen.parquet`, `prose14/jensen.zip` | Johannes V. Jensen: 7 editions from Dynaword, 28 volumes from CLARIN-DK | Up to 1946 | Johannes V. Jensen Centre, Aarhus University | CC BY-SA 4.0 |
+| `books/windmill-1900.pdf` | Poul la Cour, *Forsøgsmøllen* | 1900 | DTU Library, Teknisk Kulturarv | Author died 1908 |
+| `books/automobiles-review.pdf` | Alfred Nervø, *100 Vink og Raad for Automobilister*. Edition year unconfirmed | About 1920 | DTU Library, Teknisk Kulturarv | Author died 1921 |
+| `gutenberg07/` | Nine Danish Project Gutenberg texts | Various | Project Gutenberg | Gutenberg license |
+| `science11/danese_pd_*.parquet` | PleIAs Danish-PD, first two of three files | Before 1884 | PleIAs | Model training allowed by PleIAs |
+| `science11/catalog.json` | Internet Archive search for Danish texts, used to check Danish-PD | 1666-1883 | Internet Archive | |
+| `technical13/books.zip` | Danish technical books | 1900-1946 | Internet Archive | Per item |
+| `journals07/`, `journals08/`, `journals13/` | Danish natural history journals | 1800s-1946 | Biodiversity Heritage Library | Per item |
+| `encyclopedia13/salmonsen.zip.zst` | *Salmonsens Konversationsleksikon*, 2nd edition | 1915-1930 | Project Runeberg | Some contributors still protected |
+| `biography14/bricka.zip` | Bricka, *Dansk biografisk Lexikon* | 1887-1905 | Slægtsforskernes Bibliotek | |
+| `statistics13/reports.zip` | Statistics Denmark, *Statistiske Efterretninger* | 1909-1946 | Statistics Denmark | Reuse with attribution |
+| `statistics/` (634 PDF, 634 JSON) | Statistics Denmark, *Statistiske Meddelelser*, one metadata JSON per PDF | 1900-1946 | Statistics Denmark | Reuse with attribution |
+| `laws14/eli.zip` | Lovtidende A XML from Retsinformation. 260 of 264 files hold only metadata; left out of v0.14 | 1930-1946 | Civilstyrelsen | Reuse allowed |
+
+New sources and the gaps they would fill: [gaps.md](gaps.md).
+
 ## KB Labs newspaper export
 
 The kb-v1 newspaper files for 1850-1877 and the pre-1850 archive

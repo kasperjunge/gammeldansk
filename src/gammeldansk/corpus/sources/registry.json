@@ -10,7 +10,8 @@
   "raw/books/automobiles-review.pdf": {
    "kind": "assembled",
    "sha256": "63198e3d122a8f3a6b698fcd3cdc7ac74069e6749f055b31eb48c127fe6883f1",
-   "size": 9116144
+   "size": 9116144,
+   "url": "https://tekniskkulturarv.dk/book/63025653-3f2f-4408-8442-4b650b9f9428"
   },
   "raw/books/jensen.parquet": {
    "kind": "direct",
@@ -45,12 +46,14 @@
   "raw/books/windmill-1900.pdf": {
    "kind": "assembled",
    "sha256": "38ad8b1790da1eb00482aa0c64836b7d08a3207b984cc5f374408acf5a5ae7c9",
-   "size": 59447004
+   "size": 59447004,
+   "url": "https://tekniskkulturarv.dk/book/eb40e6e1-15e9-4b9b-92c9-ff2ee93119fe"
   },
   "raw/chamber-audit14/scans.zip": {
    "kind": "assembled",
    "sha256": "9f6bb7748d8af0a836cb64c9ecdc7e6f24ba444c6911eb31b02e38c2d96eb9d8",
-   "size": 20006498
+   "size": 20006498,
+   "url": "https://www.folketingstidende.dk/da/guide-til-dokumenter/rigsdagens-samlinger"
   },
   "raw/chamber14/sessions.zip.zst": {
    "kind": "assembled",
@@ -193,17 +196,20 @@
   "raw/kb-v1/debates-19381F-v05.zip.zst": {
    "kind": "assembled",
    "sha256": "3fcde69ae07588f779aa16f88044d842c15c3f0225ea9deb896b50b41b7412f9",
-   "size": 12261213
+   "size": 12261213,
+   "url": "https://ebog.folketingstidende.dk/19381/19381F/?page=1"
   },
   "raw/kb-v1/debates-19451F-v04.zip.zst": {
    "kind": "assembled",
    "sha256": "7f2fe14ca6761f595f504bf71ec7c8a6c74b8620205101379651f5edbcc63eac",
-   "size": 21787763
+   "size": 21787763,
+   "url": "https://ebog.folketingstidende.dk/19451/19451F/?page=1"
   },
   "raw/kb-v1/debates-19451F.zip.zst": {
    "kind": "assembled",
    "sha256": "7c025ba0e27811c83cdb39cc6ffbcc573bd234ecb600ae7e492b085630f5ede7",
-   "size": 1559841
+   "size": 1559841,
+   "url": "https://ebog.folketingstidende.dk/19451/19451F/?page=1"
   },
   "raw/kb-v1/dod.zip": {
    "kind": "direct",
@@ -220,7 +226,8 @@
   "raw/kb-v1/historical-danish-handwriting.parquet": {
    "kind": "assembled",
    "sha256": "35b0ecccfe7887b227651f2eb6aff31b68ec53041863a9bee066ead4bf5b0de9",
-   "size": 7354723
+   "size": 7354723,
+   "url": "https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/resolve/cf88e1afe7a886bae6e1c8caeb1549091227373b/data/historical-danish-handwriting/data.parquet"
   },
   "raw/kb-v1/letters.zip": {
    "kind": "direct",
@@ -441,17 +448,20 @@
   "raw/kb-v1/parliament-1945-46.parquet": {
    "kind": "assembled",
    "sha256": "8ad2e4206e62c61dfedaf26f70762e62301657001e87620b049a1dafd4e9fcf3",
-   "size": 12653017
+   "size": 12653017,
+   "url": "https://huggingface.co/datasets/danish-foundation-models/danish-dynaword/tree/cf88e1afe7a886bae6e1c8caeb1549091227373b/data/folketingets-dokumenter"
   },
   "raw/kb-v1/tfs.zip": {
    "kind": "assembled",
    "sha256": "e6003ac7b43ee1153ccfd9617e1fc48b28d47e92a547b986942ab286488a99d6",
-   "size": 21810963
+   "size": 21810963,
+   "url": "https://loar.kb.dk/handle/1902/7792"
   },
   "raw/laws14/eli.zip": {
    "kind": "assembled",
    "sha256": "94f331c5b4c599b85a0c69930148eb917a19facce3b48e3a5218c2650948342d",
-   "size": 1323978
+   "size": 1323978,
+   "url": "https://www.retsinformation.dk/eli/sitemap.xml"
   },
   "raw/older09/kb-pre1850.zip": {
    "kind": "assembled",

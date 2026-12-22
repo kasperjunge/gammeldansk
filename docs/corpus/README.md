@@ -12,6 +12,7 @@ fetch sources → raw corpus → passages → dedup → publish dataset revision
 - [sources.md](sources.md): what is in the bucket and where it came from.
 - [dedup.md](dedup.md): the 5-gram near-copy rule.
 - [known-issues.md](known-issues.md): what is wrong or unresolved in the data.
+- [gaps.md](gaps.md): what the corpus lacks and candidate new sources.
 - [next-revision.md](next-revision.md): dataset revision v0.15: what changed, counts, checks.
 - [lessons.md](lessons.md): what the corpus and quality studies taught us.
 - [minimal-filtering.md](minimal-filtering.md): no filters, why, and which
