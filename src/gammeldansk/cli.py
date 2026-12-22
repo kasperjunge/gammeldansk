@@ -479,7 +479,16 @@ def _eval(args) -> int:
         if not args.force and not args.out and ref.step in store.eval_steps():
             print(json.dumps({"event": "eval_exists", "step": ref.step}))
             return 0
-        weights, meta = store.fetch_weights(ref)
+        if sys.platform == "darwin" and not args.ignore_pressure:
+            from .monitor.mac_health import memory_pressure
+
+            if memory_pressure() != 1:  # the worker's guard stops at 2
+                print(json.dumps({"event": "eval_deferred",
+                                  "reason": "memory pressure above normal"}))
+                return 0
+        # One copy of the weights: read straight into the model's parameters.
+        lm = CausalLM(c.model, threads=args.threads, micro_rows=args.micro_rows)
+        _, meta = store.fetch_weights(ref, into=lm.arrays())
         t_fetch = time.monotonic() - t0
         tok = tokenizer.from_hub(c.data.tokenizer_repo, c.data.tokenizer_revision,
                                  c.data.tokenizer_sha256)
@@ -488,9 +497,6 @@ def _eval(args) -> int:
         rows, labels = panel.build(source, tok, c.data, args.windows)
         rows, labels = panel.split_context(rows, labels, c.data.context)
         t_panel = time.monotonic() - t1
-        lm = CausalLM(c.model, weights, threads=args.threads,
-                      micro_rows=args.micro_rows)
-        del weights
         result = ev.evaluate(lm, tok, rows=rows, labels=labels,
                              genres=[g.name for g in c.data.genres],
                              byte_widths=tok.byte_widths(),
@@ -668,7 +674,9 @@ def main(argv: list[str] | None = None) -> int:
                          "panel is 512)")
     ev.add_argument("--new-tokens", type=int, default=80)
     ev.add_argument("--threads", type=int, default=4, help="CPU threads for torch")
-    ev.add_argument("--micro-rows", type=int, default=4)
+    ev.add_argument("--micro-rows", type=int, default=2)
+    ev.add_argument("--ignore-pressure", action="store_true",
+                    help="Run even if macOS memory pressure is above normal")
     ev.add_argument("--force", action="store_true", help="Redo an evaluated step")
     ev.add_argument("--out", help="Write the JSON here instead of the run's store")
     ev.add_argument("--runs-dir", default=str(REPO / "runs"))

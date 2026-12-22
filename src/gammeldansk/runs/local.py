@@ -97,10 +97,11 @@ class LocalRunStore:
             raise ValueError("Checkpoint differs from its slot entry")
         return path
 
-    def fetch_weights(self, ref: CheckpointRef) -> tuple[dict, dict[str, Any]]:
+    def fetch_weights(self, ref: CheckpointRef,
+                      into: dict | None = None) -> tuple[dict, dict[str, Any]]:
         path = self.fetch_checkpoint(ref)
         with open(path / ck.WEIGHTS, "rb") as f:
-            return ck.read_weights(f), ck.read_meta(path)
+            return ck.read_weights(f, into), ck.read_meta(path)
 
     def put_checkpoint(self, local: Path, step: int, score: float) -> CheckpointRef:
         dest = self.root / "checkpoints" / f"step-{step}"

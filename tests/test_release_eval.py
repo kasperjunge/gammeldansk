@@ -290,6 +290,18 @@ def test_local_store_evals_and_weights(tmp_path, tok):
     store = store_checkpoint(tmp_path / "runs", c, b)
     weights, meta = store.fetch_weights(store.latest_checkpoint())
     assert meta["step"] == 5 and weights.keys() == b.get_state().weights.keys()
+    lm = CausalLM(c.model)  # random init, then loaded in place
+    arrays = lm.arrays()
+    store.fetch_weights(store.latest_checkpoint(), into=arrays)
+    for k, x in weights.items():
+        np.testing.assert_array_equal(arrays[k], x)
+    ids = np.array([[1, 2, 3, 4]])
+    np.testing.assert_allclose(lm.logits(ids), CausalLM(c.model, weights).logits(ids),
+                               atol=1e-6)
+    with pytest.raises(ValueError):
+        store.fetch_weights(store.latest_checkpoint(),
+                            into={k: x for k, x in arrays.items()
+                                  if k != "model.norm.weight"})
     assert store.eval_steps() == [] and store.read_eval(5) is None
     store.put_eval(5, {"validation": {"loss": 1.0}})
     store.put_eval(10, {"validation": {"loss": 0.9}})
@@ -312,7 +324,8 @@ def test_gd_eval_and_release_commands_on_a_local_run(tmp_path, tok, monkeypatch)
         windows.reshape(2, 1025)[:n], np.array([0, 1], np.uint8)[:n]))
 
     assert cli.main(["eval", "--run", str(cfg), "--runs-dir", str(runs),
-                     "--windows", "2", "--new-tokens", "6", "--threads", "1"]) == 0
+                     "--windows", "2", "--new-tokens", "6", "--threads", "1",
+                     "--ignore-pressure"]) == 0
     store = LocalRunStore(runs, c.name)
     assert store.eval_steps() == [5]
     result = store.read_eval(5)

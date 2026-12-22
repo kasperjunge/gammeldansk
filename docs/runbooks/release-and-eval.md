@@ -31,6 +31,13 @@ What it does:
 - Deletes its temporary folder. A step that already has a result is
   skipped unless `--force`. A lock (`runs/eval.lock`) keeps it to one at
   a time.
+- On macOS it does nothing (`eval_deferred`) while memory pressure is
+  above normal, since the worker's health guard stops training at level 2.
+  The weights are read straight into the model's parameters, so there is
+  one copy in memory.
+
+Run it right after a checkpoint lands, not near the next one: the
+worker's checkpoint save is its own memory peak (see "First real eval").
 
 The board (`gd board sync`) shows each result as
 `checkpoint eval/validation loss`, `checkpoint eval/bits per byte` and a
@@ -60,8 +67,9 @@ main checkout and not during a provider change:
 uv run gd orchestrate --run configs/main-100m.toml --install --eval-every 500
 ```
 
-Reinstall without `--eval-every` to turn it off. Each eval adds the CPU
-memory and time measured below next to the training.
+Reinstall without `--eval-every` to turn it off. The trigger fires on the
+poll after a new checkpoint, which is the safe time. Each eval adds the
+CPU memory and time measured below next to the training.
 
 ## Release a checkpoint
 
@@ -96,16 +104,23 @@ FP32, tied embeddings), the tokenizer files, `gammeldansk.json`
 main-100m, step 300 (39M tokens), 22 December 2026, on the Mac mini while
 the worker trained on the GPU. 4 CPU threads, FP32.
 
-| Windows | Val loss | Bits per byte | Fetch | Panel | Scoring | Prompts | Total | Peak RSS |
+| Step | Windows | Val loss (worker) | Bits per byte | Fetch | Scoring | Prompts | Total | Peak RSS |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 64 | 5.210 | 1.883 | 48 s | 3 s | 15 s | 36 s | 107 s | 1.7 GiB |
-| 512 | 5.1654 | 1.904 | 31 s | 7 s | 106 s | 35 s | 184 s | 1.7 GiB |
+| 300 | 64 | 5.210 | 1.883 | 48 s | 15 s | 36 s | 107 s | 1.7 GiB |
+| 300 | 512 | 5.1654 (5.1655) | 1.904 | 34 s | 96 s | 25 s | 163 s | 1.7 GiB |
+| 400 | 512 | 4.9187 (4.9188) | 1.813 | 52 s | 116 s | 35 s | 208 s | 1.3 GiB |
 
 - On the 512-window panel the CPU loss equals the worker's MLX BF16 value
-  for the same checkpoint (5.1655), so the CPU path scores the model the
-  worker trains.
-- Peak memory 1.7 GiB, next to about 5 GiB for training on a 16 GiB
-  Mac; memory pressure stayed normal (32 to 40 % free).
+  for the same checkpoint, so the CPU path scores the model the worker
+  trains.
+- The step 400 row is with weights read into the model in place
+  (1.3 GiB peak); the earlier rows held two copies.
+- The worker stopped once on "Memory pressure level 2" at its step 400
+  checkpoint save while an eval (two copies, 1.7 GiB) ran, and resumed
+  from that checkpoint two minutes later. It stopped the same way at its
+  step 300 checkpoint before any eval ran, so the save is the main peak.
+  During the step 400 eval, between checkpoints, training went on at
+  about 3,800 tokens per second (about 4,000 without).
 - At step 300 the continuations already read as period print (notices
   with Matr. Nr., Fag, Kjøkken, Spisekammer; "Kjøbenhavn den 13de Juli
   1871") but loop on greedy decoding and drift off topic.

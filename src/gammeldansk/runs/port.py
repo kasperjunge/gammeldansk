@@ -43,9 +43,12 @@ class RunStore(Protocol):
         """A local directory holding the checkpoint. May be a cache copy."""
         ...
 
-    def fetch_weights(self, ref: CheckpointRef) -> tuple[dict, dict[str, Any]]:
+    def fetch_weights(self, ref: CheckpointRef,
+                      into: dict | None = None) -> tuple[dict, dict[str, Any]]:
         """Weights only (no AdamW moments) and meta.json, for eval and release.
 
+        With `into` (name -> writable FP32 array, such as a model's
+        parameters), the weights are read straight into those arrays.
         Leaves no local copy behind.
         """
         ...

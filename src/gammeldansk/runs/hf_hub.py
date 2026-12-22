@@ -263,7 +263,8 @@ class HfHubRunStore:
             raise ValueError("Downloaded checkpoint differs from its slot entry")
         return dest
 
-    def fetch_weights(self, ref: CheckpointRef) -> tuple[dict, dict[str, Any]]:
+    def fetch_weights(self, ref: CheckpointRef,
+                      into: dict | None = None) -> tuple[dict, dict[str, Any]]:
         """Weights by ranged reads of the stored model.safetensors.
 
         Reads the header and the weight bytes only, a third of the file, and
@@ -279,7 +280,7 @@ class HfHubRunStore:
         if meta.get("weights_sha256") != ref.sha256:
             raise ValueError("Checkpoint meta.json differs from its slot entry")
         with self._open_remote(f"{self.repo}@{revision}/{folder}/{ck.WEIGHTS}") as f:
-            return ck.read_weights(f), meta
+            return ck.read_weights(f, into), meta
 
     def _open_remote(self, path: str):
         from huggingface_hub import HfFileSystem

@@ -132,12 +132,14 @@ def load(directory: str | Path, verify: bool = True) -> Checkpoint:
     return Checkpoint(weights, m, v, meta)
 
 
-def read_weights(f: BinaryIO) -> dict[str, np.ndarray]:
+def read_weights(f: BinaryIO,
+                 into: dict[str, np.ndarray] | None = None) -> dict[str, np.ndarray]:
     """Weights only from an open model.safetensors, skipping the AdamW moments.
 
     `f` needs seek and readinto, so a ranged remote file works: the moments
     (two thirds of the file) are never read. Each tensor is read into its
-    own writable FP32 array.
+    own writable FP32 array, or straight into the matching array of `into`
+    (for example a model's parameters), so no second copy is made.
     """
     f.seek(0)
     size = int.from_bytes(f.read(8), "little")
@@ -154,7 +156,15 @@ def read_weights(f: BinaryIO) -> dict[str, np.ndarray]:
         if entry["dtype"] != "F32":
             raise ValueError(f"Expected FP32 for {name}")
         start, end = entry["data_offsets"]
-        x = np.empty(entry["shape"], np.float32)
+        if into is None:
+            x = np.empty(entry["shape"], np.float32)
+        else:
+            if name not in into:
+                raise ValueError(f"No destination for {name}")
+            x = into[name]
+            if (x.dtype != np.float32 or list(x.shape) != entry["shape"]
+                    or not x.flags.c_contiguous or not x.flags.writeable):
+                raise ValueError(f"Destination for {name} does not fit")
         if x.nbytes != end - start:
             raise ValueError(f"Size of {name} differs from its shape")
         f.seek(base + start)
@@ -168,6 +178,8 @@ def read_weights(f: BinaryIO) -> dict[str, np.ndarray]:
         out[name] = _fp32(x, name)
     if not out:
         raise ValueError("No weights in the file")
+    if into is not None and into.keys() != out.keys():
+        raise ValueError(f"Weights missing: {sorted(into.keys() - out.keys())[:5]}")
     return out
 
 

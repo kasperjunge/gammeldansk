@@ -101,7 +101,7 @@ class CausalLM:
     """
 
     def __init__(self, spec: ModelSpec, weights: dict[str, np.ndarray] | None = None,
-                 *, model=None, micro_rows: int = 4, threads: int | None = None):
+                 *, model=None, micro_rows: int = 2, threads: int | None = None):
         import torch
 
         if threads:
@@ -113,6 +113,10 @@ class CausalLM:
         # transformers renamed past_key_values to cache (5.x deprecation).
         params = inspect.signature(self.net.forward).parameters
         self._cache_arg = "cache" if "cache" in params else "past_key_values"
+
+    def arrays(self) -> dict[str, np.ndarray]:
+        """The parameters as NumPy views, to load weights into without a copy."""
+        return {k: p.detach().numpy() for k, p in self.net.named_parameters()}
 
     def token_losses(self, rows: np.ndarray) -> np.ndarray:
         import torch
