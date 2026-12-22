@@ -15,7 +15,7 @@ throughput measurement. Plain next-token training is the default.
     identical inputs.
   - Validation, the recovery check and samples read the clean panel
     directly. Validation stays clean next-token NLL.
-- **Adapters** (`objectives/`, wired in `cli.py`):
+- **Adapters** (`objectives.py`, wired in `cli.py`):
   - `next_token`: no change.
   - `input_noise`: replace `rate` of non-EOS input tokens; targets stay
     clean. `mode = "uniform"` (a different random ID) or `"unigram"` (a

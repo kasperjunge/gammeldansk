@@ -12,8 +12,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from ... import launchd
-from ...launchd import find_uv
+from .. import launchd
+from ..launchd import find_uv
 
 __all__ = ["LABEL", "MacProvider", "find_uv", "install_orchestrator", "label",
            "plist"]
@@ -52,7 +52,7 @@ class MacProvider:
                              self.agents_dir)
 
     def start(self, config_path: str) -> dict[str, Any]:
-        from ...core.config import load
+        from ..core.config import load
 
         run = load(config_path).name
         path = self.write_plist(run, config_path)

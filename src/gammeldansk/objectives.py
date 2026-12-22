@@ -25,8 +25,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.config import ObjectiveSpec
-from ..core.objectives import Batch, ObjectiveStack
+from .core.config import ObjectiveSpec
+from .core.objectives import Batch, ObjectiveStack
 
 EOS = 0
 MODES = ("uniform", "unigram")

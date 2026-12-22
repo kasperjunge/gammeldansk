@@ -25,12 +25,12 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from ...core.config import ModelSpec, OptimConfig
-from ...core.objectives import Batch, as_batch
-from ...core.sampled_head import HeadSample
-from ...model import init_weights, parameter_shapes
-from ...model.hf import build
-from ..port import (
+from ..core.config import ModelSpec, OptimConfig
+from ..core.objectives import Batch, as_batch
+from ..core.sampled_head import HeadSample
+from ..model import init_weights, parameter_shapes
+from ..model.hf import build
+from .port import (
     StepResult,
     TrainState,
     check_batch,

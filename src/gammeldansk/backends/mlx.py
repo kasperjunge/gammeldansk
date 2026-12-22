@@ -14,11 +14,11 @@ import mlx.core as mx
 import mlx.nn as nn
 import numpy as np
 
-from ...core.config import ModelSpec, OptimConfig
-from ...core.objectives import Batch, as_batch
-from ...core.sampled_head import HeadSample
-from ...model import init_weights, parameter_shapes
-from ..port import (
+from ..core.config import ModelSpec, OptimConfig
+from ..core.objectives import Batch, as_batch
+from ..core.sampled_head import HeadSample
+from ..model import init_weights, parameter_shapes
+from .port import (
     StepResult,
     TrainState,
     check_batch,

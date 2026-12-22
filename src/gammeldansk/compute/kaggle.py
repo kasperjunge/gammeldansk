@@ -33,7 +33,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ..code import BOOTSTRAP, CLOUD_LEASE_SECONDS
+from .code import BOOTSTRAP, CLOUD_LEASE_SECONDS
 
 SLUG = "gammeldansk-worker"
 MARK = "# gammeldansk managed worker: "
@@ -156,8 +156,8 @@ class KaggleProvider:
     # Provider port
 
     def start(self, config_path: str) -> dict[str, Any]:
-        from ...core.config import load
-        from ..code import publish
+        from ..core.config import load
+        from .code import publish
 
         c = load(config_path)
         code = publish(self.repo_root, config_path, c.store_repo)
