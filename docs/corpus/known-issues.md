@@ -2,15 +2,20 @@
 
 ## In the published dataset
 
-- **Truncated newspaper text.** `6/early` (1850-1877) and `9/older`
-  (before 1850) come from KB files that keep only the first text block
-  of many segments: 65 % of kb-v1 rows for 1850-1877. kb-v1 also lacks
-  whole pages: 3.16 million KB Labs records for 1850-1877 have no kb-v1
-  row. The KB Labs export fixes both (not yet in a release).
+- **Truncated newspaper text (fixed in v0.15).** `6/early` and `9/older`
+  come from KB files that keep only the first text block of many
+  segments. v0.15 replaces them with `15/early` and `15/older` from the
+  full KB Labs text.
+- **Filtered and unfiltered shards are mixed (follow-up).** v0.15 builds
+  only `15/early` and `15/older` without filters. `6/eno`, `6/press`,
+  `8/press`, `10/briefs`, `10/sections` and the other genres keep the
+  filters of their release, so the newspaper lane mixes press-filtered
+  and unfiltered text. Rebuilding them unfiltered is a later revision.
 - **ENO and the KB pre-1850 archive overlap.** The same issues exist in
-  both with different OCR. About three quarters of the pre-1850 KB words
-  are on issues ENO also has. Different OCR defeats the 5-gram rule, so
-  both copies would reach training.
+  both with different OCR, which the 5-gram rule cannot catch. v0.15
+  keeps ENO and leaves out KB records on issues ENO has, matched by title
+  pair and date (`filters/overlap.py`). The pairing is by title name and
+  town; a KB title ENO has under a name not in `PAIRS` would get through.
 - **Low yield before 1800.** The press lexicon has 19th and 20th century
   spellings, and Fraktur OCR is poor, so under 1 % of words pass.
 - **Two dedup rules.** Shards up to v0.10 used the Jaccard-only rule.

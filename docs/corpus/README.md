@@ -13,7 +13,7 @@ fetch sources → raw corpus → filters → dedup → publish dataset revision
 - [filters.md](filters.md): the press criteria and the language screen, and why.
 - [dedup.md](dedup.md): the 5-gram near-copy rule.
 - [known-issues.md](known-issues.md): what is wrong or unresolved in the data.
-- [next-revision.md](next-revision.md): the plan for the next dataset revision.
+- [next-revision.md](next-revision.md): dataset revision v0.15: what changed, counts, checks.
 - [lessons.md](lessons.md): what the corpus and quality studies taught us.
 - [minimal-filtering.md](minimal-filtering.md): the decision to drop all filters.
 
@@ -57,7 +57,11 @@ uv run gd corpus kblabs plan --dir D --years 1850-1877
 uv run gd corpus kblabs fetch --dir D          # resumable
 uv run gd corpus rebuild --dir D --years 1850 --out O --kbv1
 uv run gd corpus filter kb-csv --year 1850 --source early --out stages/1850
-uv run gd corpus dedup --reference ref1.parquet ... --stage stages/* --out rel
+uv run gd corpus eno --out eno.json            # ENO issue dates, for --older
+uv run gd corpus filter kblabs --unfiltered --from-store PREFIX --years A-B \
+  --source early --out stages/early-A          # v0.15: no filters
+uv run gd corpus dedup --reference ref1.parquet ... --stage stages/* --out rel \
+  --delete-stages                              # stream; delete stages once written
 uv run gd corpus publish rel --path-in-repo releases/v0.15 --message "..."
 uv run gd corpus reproduce                     # about one minute
 ```
