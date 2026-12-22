@@ -1,7 +1,5 @@
 # The long run: 108M parameters, about 2B tokens. Not started.
 # Rationale and measurements: docs/findings/recipe-and-sizing.md.
-# Before starting: publish dataset v0.15, add a `v015` entry to
-# data/catalog.py, then replace every TODO-v015 below.
 name = "main-100m"
 seed = 35021
 hypothesis = "The step 7 recipe at 108M parameters on about 2B tokens."
@@ -18,11 +16,11 @@ ff = 2304
 
 [data]
 repo = "Juunge/gammeldansk-development"
-revision = "TODO-v015"  # pin the v0.15 commit
+revision = "0ffde66b30c32aea0feb7954ad570849aa52387a"  # v0.15
 tokenizer_repo = "Juunge/gammeldansk-tokenizer"
 tokenizer_revision = "d548e5a435a6769a833de2e842fceeb463b4a068"
 tokenizer_sha256 = "1906dfb13eb18d7b65a2a9c9fc1391ebaf2b6e4f7a1a2c91c9eb6be329017573"
-catalog = "TODO-v015"  # "v015" once data/catalog.py has it
+catalog = "v015"  # no row gate
 context = 512
 lanes = 8  # genre lanes on: won at 9M on both seeds
 docs_per_block = 512
@@ -74,11 +72,10 @@ kind = "hf"
 [providers]
 order = ["mac", "kaggle", "colab"]
 
-# TODO-v015: replace 6/early with 15/early and 9/older with 15/older.
 [[data.genres]]
 name = "newspapers"
 weight = 9
-shards = ["6/eno", "8/press", "6/press", "6/early", "9/older", "10/briefs", "10/sections"]
+shards = ["6/eno", "8/press", "6/press", "15/early", "15/older", "10/briefs", "10/sections"]
 
 [[data.genres]]
 name = "books"
