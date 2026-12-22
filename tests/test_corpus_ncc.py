@@ -29,7 +29,9 @@ def test_place():
 
 
 def test_danish_needs_place_and_language():
-    rec = lambda city, langs: nbcatalog.parse("x", answer(city, langs))
+    def rec(city, langs):
+        return nbcatalog.parse("x", answer(city, langs))
+
     assert nbcatalog.danish(rec("Kjøbenhavn", ["dan"]))
     assert not nbcatalog.danish(rec("Kjøbenhavn", ["nob"]))      # Ibsen at Gyldendal
     assert not nbcatalog.danish(rec("Christiania", ["dan"]))     # Norwegian law book
@@ -55,10 +57,14 @@ def test_lookup_resumes_and_merges_parts(tmp_path):
 def test_stage_ncc(tmp_path):
     rng = random.Random(0)
     words = "hus skib mand kone barn by land konge kirke præst bonde gaard".split()
-    body = lambda n: "  ".join(rng.choice(words) + str(rng.randrange(99)) for _ in range(n))
+
+    def body(n):
+        return "  ".join(rng.choice(words) + str(rng.randrange(99)) for _ in range(n))
+
     books = tmp_path / "ncc_books.parquet"
     pq.write_table(pa.table({
-        "id": ["digibok_1_part1", "digibok_1_part2", "digibok_2", "digibok_3", "digibok_4"],
+        "id": ["digibok_1_part1", "digibok_1_part2", "digibok_2", "digibok_3",
+               "digibok_4"],
         "text": [body(400), body(100), body(300), body(300), body(10)],
         "created": ["1890-01-01, 1890-12-31", "1890-01-01, 1890-12-31",
                     "1890-01-01, 1890-12-31", "1650-01-01, 1650-12-31",

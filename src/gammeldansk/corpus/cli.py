@@ -168,13 +168,16 @@ def _cmd_ncc(args) -> int:
         ids = pq.read_table(args.books, columns=["id"]).column("id").to_pylist()
         print(f"Fetched {nbcatalog.lookup(ids, Path(args.out))} records")
         return 0
-    books, catalog = f"{args.prefix}/ncc_books.parquet", f"{args.prefix}/nbcatalog.jsonl"
+    books = f"{args.prefix}/ncc_books.parquet"
+    catalog = f"{args.prefix}/nbcatalog.jsonl"
     years = _years(args.years)
     with _work(args) as work:
         with _store().materialized([books, catalog], Path(work)):
             m = release.stage_ncc(Path(work) / books, Path(work) / catalog,
-                                  Path(args.out), args.source, (years[0], years[-1]))
-    print(json.dumps({**m["stats"]["selected"], "books": m["stats"]["counts"]["books"]}))
+                                  Path(args.out), args.source,
+                                  (years[0], years[-1]))
+    stats = m["stats"]
+    print(json.dumps({**stats["selected"], "books": stats["counts"]["books"]}))
     return 0
 
 
@@ -310,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     handler = {"store": _cmd_store, "raw": _cmd_raw, "fetch": _cmd_fetch,
                "kblabs": _cmd_kblabs, "rebuild": _cmd_rebuild,
-               "stage": _cmd_stage, "ncc": _cmd_ncc, "eno": _cmd_eno, "dedup": _cmd_dedup,
+               "stage": _cmd_stage, "ncc": _cmd_ncc, "eno": _cmd_eno,
+               "dedup": _cmd_dedup,
                "publish": _cmd_publish, "reproduce": _cmd_reproduce}[args.step]
     return handler(args)
 

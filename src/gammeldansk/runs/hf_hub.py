@@ -486,6 +486,3 @@ class HfHubRunStore:
     def clear_scratch(self) -> None:
         shutil.rmtree(self.root / "scratch", ignore_errors=True)
         self.evict_cache()
-
-    def delete_local(self) -> None:
-        shutil.rmtree(self.root, ignore_errors=True)

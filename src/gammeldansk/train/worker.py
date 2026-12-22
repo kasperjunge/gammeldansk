@@ -122,7 +122,7 @@ class _Signals:
                 pass
         return self
 
-    def _handle(self, signum, frame):
+    def _handle(self, signum, _frame):
         self.received = signum
 
     def __exit__(self, *exc):

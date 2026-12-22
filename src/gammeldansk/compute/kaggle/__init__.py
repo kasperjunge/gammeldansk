@@ -119,7 +119,7 @@ class KaggleProvider:
             raise RuntimeError("No Kaggle username in the Kaggle config")
         return f"{user}/{SLUG}"
 
-    def _push(self, code: str, timeout: int, gpu: bool, title_run: str) -> int:
+    def _push(self, code: str, timeout: int, gpu: bool) -> int:
         kernelspec = {"name": "python3", "display_name": "Python 3",
                       "language": "python"}
         notebook = {"nbformat": 4, "nbformat_minor": 4, "metadata": {
@@ -164,7 +164,7 @@ class KaggleProvider:
         timeout = int(self.session_seconds)
         version = self._push(kernel_code(c.store_repo, timeout, self.margin_seconds,
                                          self.wait_lease, self.token_secret),
-                             timeout, True, c.name)
+                             timeout, True)
         started = time.time()
         self._save_state({"run": c.name, "version": version, "started": started,
                           "timeout": timeout, "code": code["commit"]})
@@ -236,7 +236,7 @@ class KaggleProvider:
         """Check GPU, internet, the secret and HF access. Uses about a minute
         of GPU quota. All four must be "ok"/"present" before a real start."""
         code = PREFLIGHT.format(mark=MARK, secret=self.token_secret, repo=run_repo)
-        version = self._push(code, 300, True, "preflight")
+        version = self._push(code, 300, True)
         give_up = time.time() + wait
         state = "running"
         while time.time() < give_up:
