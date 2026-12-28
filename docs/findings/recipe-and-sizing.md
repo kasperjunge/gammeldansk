@@ -1,5 +1,8 @@
 # Recipe check and sizing (step 7), 2026-12-21
 
+These engineering notes cover earlier datasets that include text through
+1946. They contain no results for the 1700–1899 model.
+
 What the Mac mini (M4, 16 GB) measured for the long-run recipe, and why
 [configs/main-100m.toml](../../configs/main-100m.toml) looks the way it
 does. Written before main-100m started; what the run showed since is

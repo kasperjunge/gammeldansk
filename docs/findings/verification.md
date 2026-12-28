@@ -1,5 +1,8 @@
 # Verification
 
+These engineering notes cover earlier datasets that include text through
+1946. They contain no results for the 1700–1899 model.
+
 What the tests on real data and hardware showed. The runbooks say how to
 do things; this file holds the evidence that they work. All runs
 2026-12-21 unless dated otherwise. The test split stayed sealed.

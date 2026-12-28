@@ -184,5 +184,4 @@ tests/
 
 The build steps are done: core, both backends, the worker, the hub
 store and lease, the providers and orchestrator, the corpus port, and
-the recipe check. The long run main-100m started on 22 December 2026
-([findings/main-100m-lessons.md](findings/main-100m-lessons.md)).
+the recipe check. Training on the 1700–1899 corpus has yet to start.

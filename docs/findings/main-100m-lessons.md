@@ -1,5 +1,8 @@
 # main-100m: lessons, and what to change in the next run
 
+These engineering notes cover earlier datasets that include text through
+1946. They contain no results for the 1700–1899 model.
+
 A living note. Started 22 December 2026 at step 951 of 15,360, on the
 Mac mini. Plan and recipe: [recipe-and-sizing.md](recipe-and-sizing.md).
 Data: [v016.md](../corpus/v016.md). Add to it as the run goes.

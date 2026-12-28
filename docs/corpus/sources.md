@@ -1,5 +1,8 @@
 # Sources
 
+This inventory covers the full archive, including material through 1946.
+Only texts from 1700 through 1899 are eligible for v1 training.
+
 ## Originals
 
 The catalog (`5396848a...`, 6,318 entries) lists:

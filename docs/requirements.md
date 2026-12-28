@@ -2,8 +2,9 @@
 
 ## Goal
 
-Build the best open language model for Danish written between roughly
-1700 and 1920. Train it from scratch on historical text only.
+Build an open language model for Danish written from 1700 through 1899.
+Train the model from scratch and fit its tokenizer on the same period's
+training split. Exclude earlier checkpoints trained on later texts.
 
 The model is useful in two ways:
 

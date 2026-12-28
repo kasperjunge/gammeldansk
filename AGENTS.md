@@ -1,13 +1,16 @@
 # Gammeldansk
 
-An open language model trained from scratch on historical Danish
-(about 1700–1920) and the corpus pipeline that builds its dataset.
+An open language model to be trained from scratch on historical Danish
+(1700–1899) and the corpus pipeline that builds its dataset.
 
 Read [docs/requirements.md](docs/requirements.md) and
 [docs/architecture.md](docs/architecture.md) before changing code.
 
 ## Rules
 
+- Train v1 from scratch. Use only the 1700–1899 training split for both
+  model and tokenizer. Earlier experiments include data through 1946.
+  Never reuse their weights or present their outputs as v1 results.
 - English everywhere: code, docs, commits.
 - Ports and adapters: the training loop never imports an adapter.
   Adapters are wired in `cli/`.

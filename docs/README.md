@@ -3,7 +3,10 @@
 See [docs/requirements.md](requirements.md) and
 [docs/architecture.md](architecture.md) first.
 
-## Quick start
+## Local smoke test
+
+Training on the 1700–1899 dataset has yet to start. The tiny run below
+checks the software using an older dataset.
 
 Training requires Hugging Face access to the private dataset and tokenizer.
 Configure your token before starting the worker.
@@ -28,12 +31,10 @@ uv run gd worker --run configs/tiny-local.toml
 - [agent-babysitting.md](runbooks/agent-babysitting.md): for agents:
   start Colab in a browser, poll `gd status`, decide on each verdict.
 
-## Findings
+## Research and engineering notes
 
 - [recipe-and-sizing.md](findings/recipe-and-sizing.md): step 7
-  findings (mixing, clip and LR, Mac throughput) and the long-run plan.
-- [main-100m-lessons.md](findings/main-100m-lessons.md): what the
-  first main-100m run taught us and what changes for the next run.
+  findings (mixing, clip and LR, Mac throughput) on an earlier dataset.
 - [objectives.md](findings/objectives.md): input noise and span
   corruption experiments.
 - [verification.md](findings/verification.md): test results for

@@ -4,11 +4,16 @@
 turns a checkpoint into a standard Hugging Face model folder with a model
 card. Neither touches the worker, the lease or the GPU.
 
+Set `RUN` to the name of a run with a checkpoint and `CONFIG` to its
+TOML path. Set `REPO` to the destination Hugging Face model ID for uploads.
+For v1, verify the run used only the 1700–1899 training split
+before evaluating or releasing it.
+
 ## Evaluate a checkpoint
 
 ```sh
-uv run --extra torch gd eval --run main-100m            # latest checkpoint
-uv run --extra torch gd eval --run main-100m --checkpoint best --force
+uv run --extra torch gd eval --run "${RUN:?Set RUN first}"            # latest checkpoint
+uv run --extra torch gd eval --run "${RUN:?Set RUN first}" --checkpoint best --force
 ```
 
 What it does:
@@ -44,8 +49,7 @@ The board (`gd board sync`) shows each result as
 `5 checkpoint eval/validation loss`, `5 checkpoint eval/bits per byte`
 and a text entry `5 checkpoint eval/period prompts`.
 
-Timings from the main-100m run are in "First real eval" in
-[findings/verification.md](../findings/verification.md). Use `--windows 64` for a quick look (about
+Use `--windows 64` for a quick look (about
 15 s of scoring instead of 110 s).
 
 ### Prompts
@@ -64,7 +68,7 @@ orchestrator (not the worker), so do it after pulling the code into the
 main checkout and not during a provider change:
 
 ```sh
-uv run gd orchestrate --run configs/main-100m.toml --install --eval-every 500
+uv run gd orchestrate --run "${CONFIG:?Set CONFIG first}" --install --eval-every 500
 ```
 
 Reinstall without `--eval-every` to turn it off. The trigger fires on the
@@ -74,10 +78,10 @@ CPU memory and time measured below next to the training.
 ## Release a checkpoint
 
 ```sh
-uv run --extra torch gd release --run main-100m                 # runs/releases/main-100m-step-N/
-uv run --extra torch gd release --run main-100m --out /tmp/gd-release
-uv run --extra torch gd release --run main-100m --push Juunge/<repo>            # private
-uv run --extra torch gd release --run main-100m --push Juunge/<repo> --public   # Kasper only
+uv run --extra torch gd release --run "${RUN:?Set RUN first}"
+uv run --extra torch gd release --run "${RUN:?Set RUN first}" --out /tmp/gd-release
+uv run --extra torch gd release --run "${RUN:?Set RUN first}" --push "${REPO:?Set REPO first}"            # private
+uv run --extra torch gd release --run "${RUN:?Set RUN first}" --push "${REPO:?Set REPO first}" --public   # Kasper only
 ```
 
 The folder holds `config.json` and `model.safetensors` (weights only,

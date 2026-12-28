@@ -8,21 +8,11 @@
   <sub>Small batch · 0% alcohol</sub>
 </p>
 
-We're training Gammeldansk from scratch on historical Danish texts
-from roughly 1700 to 1920.
+Can a language model spot an OCR error in an old Danish newspaper
+while leaving spellings like *Kjøbenhavn* alone?
 
-Can a model learn to spot an OCR error in an old newspaper while
-leaving spellings like *Kjøbenhavn* alone?
-
-## Tasting notes
-
-An early model picked up the language of shipping reports. Geography
-took a little longer.
-
-> fra Rostock til Rostock
-
-That's “from Rostock to Rostock”. At [step 900 of our first 100M run](docs/findings/main-100m-lessons.md),
-the model could also turn a recipe into a parliamentary speech.
+We're preparing to train Gammeldansk from scratch on Danish texts
+from the 1700s and 1800s. Training hasn't started yet.
 
 ## Ingredients
 
@@ -39,8 +29,8 @@ a Copenhagen reader could pick up on 3 January 1749.
 
 ## Distillation
 
-We train a small Transformer with a tokenizer built for historical Danish.
-A run can start on a Mac mini and pick up where it left off on Kaggle
-or Colab. Training currently requires access to the private dataset.
+We'll train both the tokenizer and the model on the 1700–1899 training split.
+The training software can start a run on a Mac mini and resume it
+on Kaggle or Colab. Training currently requires access to the private dataset.
 
-[Run locally](docs/runbooks/local-run.md) · [Build the corpus](docs/corpus/README.md) · [Read the docs](docs/README.md)
+[Run a smoke test](docs/README.md#local-smoke-test) · [Build the corpus](docs/corpus/README.md) · [Read the docs](docs/README.md)
