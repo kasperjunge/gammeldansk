@@ -3,15 +3,14 @@
 ## Goal
 
 Build the best open language model for Danish written between roughly
-1700 and 1920, for historians. It is public and trained from scratch
-on historical text only.
+1700 and 1920. Train it from scratch on historical text only.
 
 The model is useful in two ways:
 
 - **As a base model:** it reads and continues historical Danish better
   than general models many times its size. It can repair OCR errors
   and score text quality.
-- **As a period voice (later stage):** historians can chat with a
+- **As a period voice (later stage):** users can chat with a
   persona that writes in the language, world view and knowledge of
   its time. That persona knows nothing after its cutoff year.
 
@@ -22,7 +21,7 @@ The model is useful in two ways:
 | Bits per byte, overall and by genre | Sealed test split | Lower than general models 5–10x larger (e.g. Qwen3-0.6B, open Danish models) |
 | OCR correction: character error rate before and after | Small human-corrected set | Clear reduction |
 | Quality scoring: rank correlation between model loss and human ratings | Human quality ratings, to be collected | Useful as a corpus filter |
-| Period persona: anachronism rate and human ratings of period voice | Fixed set of historian questions | Later stage, defined before the work starts |
+| Period persona: anachronism rate and human ratings of period voice | Fixed set of questions about the period | Later stage, defined before the work starts |
 
 Bits per byte is the headline metric, because it is comparable
 across tokenizers. The test split stays sealed until a final model is

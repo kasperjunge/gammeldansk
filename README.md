@@ -8,8 +8,8 @@
   <sub>Small batch · 0% alcohol</sub>
 </p>
 
-Gammeldansk is a language model for historians. We're training it from
-scratch on historical Danish, from roughly 1700 to 1920.
+We're training Gammeldansk from scratch on historical Danish texts
+from roughly 1700 to 1920.
 
 Can a model learn to spot an OCR error in an old newspaper while
 leaving spellings like *Kjøbenhavn* alone?

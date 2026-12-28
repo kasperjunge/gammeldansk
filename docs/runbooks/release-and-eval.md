@@ -2,7 +2,7 @@
 
 `gd eval` checks a checkpoint on the CPU while the run trains. `gd release`
 turns a checkpoint into a standard Hugging Face model folder with a model
-card for historians. Neither touches the worker, the lease or the GPU.
+card. Neither touches the worker, the lease or the GPU.
 
 ## Evaluate a checkpoint
 

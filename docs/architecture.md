@@ -130,7 +130,7 @@ gd orchestrate
   The orchestrator can start it on new checkpoints (`--eval-every`,
   off by default).
 - **`gd release`**: the same weights as a standard HF folder
-  (`Qwen3ForCausalLM`, tokenizer, model card for historians), checked
+  (`Qwen3ForCausalLM`, tokenizer, model card), checked
   against our model in transformers before an optional private upload.
   Public only with `--public`.
 - Both use `model.hf.CausalLM`, the transformers network in FP32 on the

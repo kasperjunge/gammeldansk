@@ -1,4 +1,4 @@
-"""The model card (README.md) of a release, written for historians.
+"""The model card (README.md) of a release.
 
 Built from the run config (model, dataset revision, genre weights), the
 checkpoint's meta.json, model/sources.toml (what each shard is and its

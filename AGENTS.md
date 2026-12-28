@@ -1,8 +1,7 @@
 # Gammeldansk
 
-An open language model for historical Danish (about 1700–1920), for
-historians, trained from scratch on historical text. Also the corpus
-pipeline that builds its dataset.
+An open language model trained from scratch on historical Danish
+(about 1700–1920) and the corpus pipeline that builds its dataset.
 
 Read [docs/requirements.md](docs/requirements.md) and
 [docs/architecture.md](docs/architecture.md) before changing code.

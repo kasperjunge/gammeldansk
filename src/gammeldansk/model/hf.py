@@ -170,7 +170,7 @@ class CausalLM:
 
 
 def load_release(folder: str | Path):
-    """The released model and tokenizer, the way a historian loads them."""
+    """Load the released model and tokenizer."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
