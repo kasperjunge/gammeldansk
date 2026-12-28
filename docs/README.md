@@ -5,8 +5,7 @@ See [docs/requirements.md](requirements.md) and
 
 ## Local smoke test
 
-Training on the 1700–1899 dataset has yet to start. The tiny run below
-checks the software using an older dataset.
+This small run checks the training software using an older dataset.
 
 Training requires Hugging Face access to the private dataset and tokenizer.
 Configure your token before starting the worker.

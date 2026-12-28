@@ -8,11 +8,17 @@
   <sub>Small batch · 0% alcohol</sub>
 </p>
 
-Can a language model spot an OCR error in an old Danish newspaper
-while leaving spellings like *Kjøbenhavn* alone?
+**What would an AI predict for the 20th century if the last newspaper
+it ever read was from 1899?**
 
-We're preparing to train Gammeldansk from scratch on Danish texts
-from the 1700s and 1800s. Training hasn't started yet.
+Gammeldansk is an experiment in training a language model from scratch
+on nothing but Danish texts written between 1700 and 1899.
+
+Imagine asking it to write a letter from *Kjøbenhavn* on New Year's Eve,
+1899. What will the city look like in a hundred years? How will people
+travel? What will they do for a living?
+
+For us, the answers are history. For Gammeldansk, they're the future.
 
 ## Ingredients
 
@@ -29,8 +35,7 @@ a Copenhagen reader could pick up on 3 January 1749.
 
 ## Distillation
 
-We'll train both the tokenizer and the model on the 1700–1899 training split.
-The training software can start a run on a Mac mini and resume it
-on Kaggle or Colab. Training currently requires access to the private dataset.
+The same two centuries of Danish supply every word of training
+text, from the tokenizer's first pass to the model's final update.
 
 [Run a smoke test](docs/README.md#local-smoke-test) · [Build the corpus](docs/corpus/README.md) · [Read the docs](docs/README.md)

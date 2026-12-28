@@ -184,4 +184,4 @@ tests/
 
 The build steps are done: core, both backends, the worker, the hub
 store and lease, the providers and orchestrator, the corpus port, and
-the recipe check. Training on the 1700–1899 corpus has yet to start.
+the recipe check.
