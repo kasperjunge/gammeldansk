@@ -8,11 +8,10 @@
   <sub>Small batch · 0% alcohol</sub>
 </p>
 
-**What would an AI predict for the 20th century if the last newspaper
-it ever read was from 1899?**
+**What if you could chat with an AI that thought it was 1899?**
 
-Gammeldansk is an experiment in training a language model from scratch
-on nothing but Danish texts written between 1700 and 1899.
+The idea behind Gammeldansk is simple. Give an AI nothing to read
+except Danish books, newspapers, letters and other texts from 1700 to 1899.
 
 Imagine asking it to write a letter from *Kjøbenhavn* on New Year's Eve,
 1899. What will the city look like in a hundred years? How will people
