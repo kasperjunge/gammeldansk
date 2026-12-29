@@ -22,3 +22,5 @@ Read [docs/requirements.md](docs/requirements.md) and
 - One package, one `uv.lock`. Run tests with `uv run pytest`.
 - Writing: no em dashes; bullets start with `- `; concise.
 - Commit small, working steps.
+
+If `~/repos/forgejo/kasperjunge/homerepo/agents/research-startup.md` exists, read it at session start for team coordination.
